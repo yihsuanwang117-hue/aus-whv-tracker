@@ -15,5 +15,28 @@
       "type": "image/png",
       "purpose": "any maskable"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "快速記支出",
+      "short_name": "記支出",
+      "description": "一秒開啟日常支出記帳",
+      "url": "./index.html?action=expense",
+      "icons": [{ "src": "https://cdn-icons-png.flaticon.com/512/3125/3125713.png", "sizes": "512x512", "type": "image/png" }]
+    },
+    {
+      "name": "快速記收入",
+      "short_name": "記收入",
+      "description": "一秒記錄薪資或進帳",
+      "url": "./index.html?action=income",
+      "icons": [{ "src": "https://cdn-icons-png.flaticon.com/512/3125/3125713.png", "sizes": "512x512", "type": "image/png" }]
+    },
+    {
+      "name": "新增日曆任務",
+      "short_name": "加任務",
+      "description": "隨手新增待辦或行程",
+      "url": "./index.html?action=event",
+      "icons": [{ "src": "https://cdn-icons-png.flaticon.com/512/3125/3125713.png", "sizes": "512x512", "type": "image/png" }]
+    }
   ]
 }
