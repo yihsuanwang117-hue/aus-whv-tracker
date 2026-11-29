@@ -2807,6 +2807,7 @@ var now = getLocalNowDateObj();
     }
 
     function renderAll() {
+      updateMobileQuickWidget();
       renderAvatar();
       updateTxFilterCategoryOptions();
       renderFinance();
@@ -6918,6 +6919,71 @@ return '<button type="button" onclick="selectTownPlace(\'' + p.id + '\', true)" 
       renderCalendar();
       renderGear();
     };
+    // ==========================================
+      // 📱 手機底部快捷小工具列 & 桌面捷徑啟動器
+      // ==========================================
+      function updateMobileQuickWidget() {
+        var dateEl = document.getElementById('mobile-widget-date');
+        var eventEl = document.getElementById('mobile-widget-next-event');
+        if (!dateEl || !eventEl) return;
+
+        var now = new Date();
+        var yyyy = now.getFullYear();
+        var mm = String(now.getMonth() + 1).padStart(2, '0');
+        var dd = String(now.getDate()).padStart(2, '0');
+        var todayStr = yyyy + '-' + mm + '-' + dd;
+        dateEl.textContent = mm + '/' + dd;
+
+        var todaysEvents = (appState.events || []).filter(function(ev) {
+          return ev && ev.date === todayStr;
+        });
+
+        if (todaysEvents.length === 0) {
+          eventEl.textContent = '今日尚無排定任務（點右側 ＋ 隨手新增）';
+        } else {
+          var firstTitle = todaysEvents[0].title || '未命名任務';
+          eventEl.textContent = '今日 ' + todaysEvents.length + ' 項：' + firstTitle;
+        }
+      }
+
+      window.quickAddTodayTaskPrompt = function() {
+        var title = prompt('📅 新增今日任務 / 待辦事項：');
+        if (!title || !title.trim()) return;
+        var now = new Date();
+        var todayStr = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+        if (!Array.isArray(appState.events)) appState.events = [];
+        appState.events.push({
+          id: 'ev_' + Date.now(),
+          date: todayStr,
+          title: title.trim(),
+          category: '待辦任務',
+          completed: false
+        });
+        saveState();
+        renderAll();
+        updateMobileQuickWidget();
+        showGlobalToast('✅ 已加入今日日曆：「' + title.trim() + '」');
+      };
+
+      updateMobileQuickWidget();
+
+      // 處理手機長按 App 捷徑（?action=expense / income / event）
+      (function handlePwaShortcutAction() {
+        var params = new URLSearchParams(window.location.search);
+        var act = params.get('action');
+        if (!act) return;
+        window.history.replaceState({}, document.title, window.location.pathname);
+        setTimeout(function() {
+          if (act === 'expense' && typeof openTxModal === 'function') {
+            openTxModal('expense');
+          } else if (act === 'income' && typeof openTxModal === 'function') {
+            openTxModal('income');
+          } else if (act === 'event') {
+            if (typeof switchTab === 'function') switchTab('calendar');
+            if (typeof openEventModal === 'function') openEventModal();
+          }
+        }, 300);
+      })();
   </script>
 <!-- 手機版底部固定 App 快捷導覽列 (< 640px 顯示) -->
   <nav class="sm:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-stone-200 shadow-lg flex items-center justify-around py-1.5 px-1 text-[10px] font-bold text-stone-600">
@@ -6951,5 +7017,27 @@ return '<button type="button" onclick="selectTownPlace(\'' + p.id + '\', true)" 
       });
     }
   </script>
+    <!-- 📱 手機版專屬：底部極速記帳 & 今日日曆小工具列 -->
+  <div id="mobile-quick-widget-bar" class="sm:hidden fixed bottom-0 inset-x-0 z-40 bg-stone-900/95 backdrop-blur-md text-white border-t border-stone-700/80 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-2xl">
+    <!-- 今日日曆任務速覽 -->
+    <div class="flex items-center justify-between gap-2 pb-1.5 mb-1.5 border-b border-white/10 text-[11px]">
+      <div onclick="switchTab('calendar')" class="flex items-center gap-1.5 truncate cursor-pointer flex-1">
+        <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono font-bold shrink-0" id="mobile-widget-date">今日</span>
+        <span class="text-stone-200 truncate" id="mobile-widget-next-event">點擊查看今日日曆與待辦...</span>
+      </div>
+      <button type="button" onclick="quickAddTodayTaskPrompt()" class="px-2 py-0.5 rounded-md bg-sky-600 hover:bg-sky-500 text-white font-bold shrink-0 cursor-pointer !min-h-0">
+        ＋ 任務
+      </button>
+    </div>
+    <!-- 單手極速記帳按鈕 -->
+    <div class="grid grid-cols-2 gap-2">
+      <button type="button" onclick="openTxModal('expense')" class="py-1.5 rounded-xl bg-rose-600 active:scale-95 text-white text-xs font-extrabold flex items-center justify-center gap-1 shadow-xs cursor-pointer !min-h-0">
+        <span>－</span> 隨手記支出
+      </button>
+      <button type="button" onclick="openTxModal('income')" class="py-1.5 rounded-xl bg-emerald-600 active:scale-95 text-white text-xs font-extrabold flex items-center justify-center gap-1 shadow-xs cursor-pointer !min-h-0">
+        <span>＋</span> 隨手記收入
+      </button>
+    </div>
+  </div>
 </body>
 </html>
