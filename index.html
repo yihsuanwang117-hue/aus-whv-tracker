@@ -6974,20 +6974,26 @@ return '<button type="button" onclick="selectTownPlace(\'' + p.id + '\', true)" 
         showGlobalToast('✅ 已加入今日日曆：「' + title.trim() + '」');
       };
 
-      // 偵測是否為 ?mode=widget 桌面小工具模式
+    // 偵測是否為 ?mode=widget 桌面小工具模式
       (function initEmbedWidgetMode() {
         var params = new URLSearchParams(window.location.search);
-        if (params.get('mode') === 'widget') {
-          // 隱藏主網頁所有其他直接子元素（保留記帳與提示彈窗）
+        var isWidget = params.get('mode') === 'widget';
+        var widgetView = document.getElementById('desktop-embed-widget-view');
+
+        if (isWidget && widgetView) {
           Array.from(document.body.children).forEach(function(el) {
-            if (el.id !== 'desktop-embed-widget-view' && !el.id.includes('modal') && !el.id.includes('toast') && el.tagName !== 'SCRIPT') {
+            var id = el.id || '';
+            if (id !== 'desktop-embed-widget-view' && id.indexOf('modal') === -1 && id.indexOf('toast') === -1 && el.tagName !== 'SCRIPT') {
               el.classList.add('hidden');
             }
           });
-          var widgetView = document.getElementById('desktop-embed-widget-view');
-          if (widgetView) widgetView.classList.remove('hidden');
+          widgetView.classList.remove('hidden');
           document.body.classList.remove('pb-16');
           document.body.classList.add('bg-stone-900');
+        } else {
+          // 正常瀏覽模式：確保小工具卡片完全隱藏，主畫面正常顯示
+          if (widgetView) widgetView.classList.add('hidden');
+          document.body.classList.remove('bg-stone-900');
         }
         updateMobileQuickWidget();
       })();
