@@ -386,12 +386,13 @@
           </div>
         </div>
       </div>
-      <!-- 澳幣 / 歐元 / 台幣 隨手換算小工具 -->
+     <!-- 澳幣 / 歐元 / 台幣 隨手換算小工具 -->
       <div class="bg-white rounded-2xl px-4 py-3 border border-stone-200 shadow-xs flex flex-wrap items-center justify-between gap-2 text-xs">
         <div class="flex items-center gap-2">
           <span class="font-bold text-stone-800">💱 三幣隨手換算：</span>
           <input type="number" id="quickFxAmount" value="100" oninput="runQuickTriCurrencyCalc()" class="w-24 px-2 py-1 bg-stone-50 border border-stone-300 rounded-lg font-mono font-bold text-stone-900 focus:outline-none focus:border-amber-700 !min-h-0">
-<select id="quickFxFrom" onchange="handleQuickFxCurrencyChange()" class="px-2 py-1 bg-stone-50 border border-stone-300 rounded-lg font-bold text-stone-800 !min-h-0">            <option value="AUD">AUD 澳幣</option>
+          <select id="quickFxFrom" onchange="handleQuickFxCurrencyChange()" class="px-2 py-1 bg-stone-50 border border-stone-300 rounded-lg font-bold text-stone-800 !min-h-0">
+            <option value="AUD">AUD 澳幣</option>
             <option value="EUR">EUR 歐元</option>
             <option value="TWD">TWD 台幣</option>
           </select>
@@ -399,6 +400,67 @@
         </div>
         <div id="quickFxResultText" class="font-mono font-bold text-amber-900 bg-amber-50 px-3 py-1 rounded-lg border border-amber-200/80">
           ≈ € 60.61 EUR ｜ NT$ 2,201 TWD
+        </div>
+      </div>
+
+      <!-- 🧸 Au Pair 固定合約區間 ＋ 兼職補貼缺口反推計算器 -->
+      <div id="aupair-contract-planner-card" class="bg-gradient-to-br from-amber-50 via-white to-orange-50/70 rounded-2xl p-4 sm:p-5 border border-amber-200/90 shadow-sm space-y-3.5 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="px-2 py-0.5 rounded-full bg-amber-600/15 text-amber-900 font-extrabold text-[11px]">🧸 階段性固定合約模式（免每週手動更新）</span>
+            <h3 class="text-sm sm:text-base font-extrabold text-stone-900 mt-1">Au Pair 3 個月保底 ＋ 兼職補貼缺口試算</h3>
+          </div>
+          <span id="ap-contract-weeks-badge" class="px-2.5 py-1 rounded-xl bg-stone-900 text-amber-300 font-mono font-bold text-xs">合約共 13.0 週</span>
+        </div>
+
+        <!-- 合約參數設定列（自動記憶在 localStorage） -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-white/90 p-3 rounded-xl border border-amber-200/70">
+          <div>
+            <label class="block text-[11px] font-bold text-stone-500 mb-1">合約開始日</label>
+            <input type="date" id="apStartDate" value="2026-12-09" onchange="saveAndRecalcAuPairPlan()" class="w-full px-2 py-1.5 bg-stone-50 border border-stone-300 rounded-lg font-mono font-bold text-stone-800 !min-h-0">
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-stone-500 mb-1">合約結束日 (3個月)</label>
+            <input type="date" id="apEndDate" value="2027-03-09" onchange="saveAndRecalcAuPairPlan()" class="w-full px-2 py-1.5 bg-stone-50 border border-stone-300 rounded-lg font-mono font-bold text-stone-800 !min-h-0">
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-stone-500 mb-1">固定週薪 (包吃住)</label>
+            <div class="relative">
+              <input type="number" id="apWeeklyPay" value="350" oninput="saveAndRecalcAuPairPlan()" class="w-full px-2 py-1.5 bg-stone-50 border border-stone-300 rounded-lg font-mono font-bold text-emerald-700 !min-h-0">
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-stone-500 mb-1">額外兼職目標 / 週</label>
+            <input type="number" id="apExtraWeeklyGoal" value="200" oninput="saveAndRecalcAuPairPlan()" class="w-full px-2 py-1.5 bg-stone-50 border border-stone-300 rounded-lg font-mono font-bold text-amber-800 !min-h-0">
+          </div>
+        </div>
+
+        <!-- 4 大關鍵財務指標輸出 -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div class="bg-white rounded-xl p-3 border border-stone-200/90">
+            <span class="text-[11px] text-stone-500 block">Au Pair 保底總入袋</span>
+            <strong id="ap-guaranteed-total" class="text-base font-extrabold font-mono text-emerald-700 mt-0.5 block">A$ 4,550</strong>
+            <span class="text-[10px] text-stone-400">零房租伙食純儲蓄</span>
+          </div>
+          <div class="bg-white rounded-xl p-3 border border-stone-200/90">
+            <span class="text-[11px] text-stone-500 block">若達兼職目標3個月共</span>
+            <strong id="ap-with-extra-total" class="text-base font-extrabold font-mono text-stone-900 mt-0.5 block">A$ 7,150</strong>
+            <span id="ap-extra-subtext" class="text-[10px] text-stone-400">含每週 +A$200 補貼</span>
+          </div>
+          <div class="bg-white rounded-xl p-3 border border-amber-300/80 bg-amber-50/40">
+            <span class="text-[11px] text-amber-900 font-bold block">合約後仍差留學目標</span>
+            <strong id="ap-remaining-after-contract" class="text-base font-extrabold font-mono text-rose-600 mt-0.5 block">A$ 0</strong>
+            <span id="ap-post-weeks-text" class="text-[10px] text-stone-500">3/9 後還剩 -- 週</span>
+          </div>
+          <div class="bg-stone-900 text-white rounded-xl p-3">
+            <span class="text-[11px] text-amber-300 font-bold block">3/9 後每週需淨存</span>
+            <strong id="ap-post-weekly-need" class="text-base font-extrabold font-mono text-emerald-300 mt-0.5 block">A$ 0 / 週</strong>
+            <span class="text-[10px] text-stone-400">扣除房租生活後淨利</span>
+          </div>
+        </div>
+
+        <div id="ap-smart-advice-bar" class="bg-white/80 border border-amber-200/80 rounded-xl px-3 py-2 text-[11px] text-stone-700 leading-relaxed">
+          💡 試算中...
         </div>
       </div>
     
@@ -2801,6 +2863,7 @@ var now = getLocalNowDateObj();
     }
 
     function renderAll() {
+      if (typeof window.recalcAuPairPlanUI === 'function') window.recalcAuPairPlanUI();
       updateMobileQuickWidget();
       renderAvatar();
       updateTxFilterCategoryOptions();
@@ -7095,6 +7158,103 @@ return '<button type="button" onclick="selectTownPlace(\'' + p.id + '\', true)" 
         });
       });
     }
+  // ==========================================
+      // 🧸 Au Pair 固定合約區間 ＋ 兼職補貼缺口自動計算器
+      // ==========================================
+      window.saveAndRecalcAuPairPlan = function() {
+        var sEl = document.getElementById('apStartDate');
+        var eEl = document.getElementById('apEndDate');
+        var wPayEl = document.getElementById('apWeeklyPay');
+        var extraEl = document.getElementById('apExtraWeeklyGoal');
+        if (!sEl || !eEl || !wPayEl || !extraEl) return;
+
+        var cfg = {
+          startDate: sEl.value || '2026-12-09',
+          endDate: eEl.value || '2027-03-09',
+          weeklyPay: parseFloat(wPayEl.value) || 0,
+          extraWeekly: parseFloat(extraEl.value) || 0
+        };
+
+        if (typeof appState === 'object' && appState) {
+          appState.auPairContract = cfg;
+          if (typeof saveState === 'function') saveState();
+        }
+        window.recalcAuPairPlanUI();
+      };
+
+      window.recalcAuPairPlanUI = function() {
+        var sEl = document.getElementById('apStartDate');
+        var eEl = document.getElementById('apEndDate');
+        var wPayEl = document.getElementById('apWeeklyPay');
+        var extraEl = document.getElementById('apExtraWeeklyGoal');
+        if (!sEl || !eEl || !wPayEl || !extraEl) return;
+
+        // 若 appState 已有儲存設定，優先載入
+        if (typeof appState === 'object' && appState && appState.auPairContract && !sEl.dataset.loaded) {
+          sEl.value = appState.auPairContract.startDate || '2026-12-09';
+          eEl.value = appState.auPairContract.endDate || '2027-03-09';
+          wPayEl.value = appState.auPairContract.weeklyPay !== undefined ? appState.auPairContract.weeklyPay : 350;
+          extraEl.value = appState.auPairContract.extraWeekly !== undefined ? appState.auPairContract.extraWeekly : 200;
+          sEl.dataset.loaded = '1';
+        }
+
+        var startDt = new Date((sEl.value || '2026-12-09') + 'T00:00:00');
+        var endDt = new Date((eEl.value || '2027-03-09') + 'T00:00:00');
+        var diffDays = Math.max(0, Math.round((endDt - startDt) / 86400000));
+        var weeks = Math.max(0, diffDays / 7);
+
+        var weeklyPay = parseFloat(wPayEl.value) || 0;
+        var extraWeekly = parseFloat(extraEl.value) || 0;
+
+        // 扣掉已經過完的 Au Pair 週數（避免重複計算已入帳的週薪）
+        var today = new Date();
+        today.setHours(0, 0, 0, 0);
+        var effectiveStart = today > startDt ? today : startDt;
+        var remainApDays = Math.max(0, Math.round((endDt - effectiveStart) / 86400000));
+        var remainApWeeks = remainApDays / 7;
+
+        var guaranteedTotal = Math.round(remainApWeeks * weeklyPay);
+        var withExtraTotal = Math.round(remainApWeeks * (weeklyPay + extraWeekly));
+
+        // 從畫面讀取目前的總存款(TWD)、目標(TWD)、匯率與最終目標日
+        var rate = (typeof appState === 'object' && appState && appState.exchangeRate) ? parseFloat(appState.exchangeRate) : 21.86;
+        if (!rate || rate <= 0) rate = 21.86;
+
+        var targetTwd = (typeof appState === 'object' && appState && appState.targetSavingsTWD) ? parseFloat(appState.targetSavingsTWD) : 400000;
+        var currentNtdText = (document.getElementById('totalSavingsNTD') || {}).textContent || '0';
+        var currentNtd = parseFloat(currentNtdText.replace(/[^\d.-]/g, '')) || 0;
+
+        var currentGapAud = Math.max(0, (targetTwd - currentNtd) / rate);
+        var gapAfterWithExtraAud = Math.max(0, currentGapAud - withExtraTotal);
+
+        var finalTargetStr = ((document.getElementById('cardTargetDate') || {}).textContent || '2027-06-30').trim();
+        var finalTargetDt = new Date(finalTargetStr + 'T00:00:00');
+        var postApDays = Math.max(0, Math.round((finalTargetDt - endDt) / 86400000));
+        var postApWeeks = postApDays / 7;
+        var postWeeklyNeed = postApWeeks > 0 ? Math.ceil(gapAfterWithExtraAud / postApWeeks) : Math.ceil(gapAfterWithExtraAud);
+
+        // 若想在「3/9 Au Pair 結束時就 100% 達標」每週需要多少兼職補貼
+        var idealExtraPerWeek = remainApWeeks > 0 ? Math.max(0, Math.ceil((currentGapAud - guaranteedTotal) / remainApWeeks)) : 0;
+
+        document.getElementById('ap-contract-weeks-badge').textContent = '剩餘 ' + remainApWeeks.toFixed(1) + ' 週（總 ' + weeks.toFixed(1) + ' 週）';
+        document.getElementById('ap-guaranteed-total').textContent = 'A$ ' + guaranteedTotal.toLocaleString();
+        document.getElementById('ap-with-extra-total').textContent = 'A$ ' + withExtraTotal.toLocaleString();
+        document.getElementById('ap-extra-subtext').textContent = '含每週 +A$' + extraWeekly + ' 兼職';
+        document.getElementById('ap-remaining-after-contract').textContent = 'A$ ' + Math.round(gapAfterWithExtraAud).toLocaleString();
+        document.getElementById('ap-post-weeks-text').textContent = (eEl.value || '3/9').slice(5) + ' 後還剩 ' + postApWeeks.toFixed(1) + ' 週';
+        document.getElementById('ap-post-weekly-need').textContent = 'A$ ' + postWeeklyNeed.toLocaleString() + ' / 週';
+
+        var adviceEl = document.getElementById('ap-smart-advice-bar');
+        if (adviceEl) {
+          if (currentGapAud <= guaranteedTotal) {
+            adviceEl.innerHTML = '🎉 <strong>好消息！</strong>光靠這段 Au Pair 保底薪資（A$ ' + guaranteedTotal.toLocaleString() + '）就已足夠填滿你的留學存款缺口，額外兼職全數都是多賺的旅遊備用金！';
+          } else {
+            adviceEl.innerHTML = '💡 <strong>系統試算建議：</strong>目前總缺口約 <strong>A$ ' + Math.round(currentGapAud).toLocaleString() + '</strong>。若想在 3/9 合約結束前一次存滿，每週需補貼約 <strong class="text-amber-800">A$ ' + idealExtraPerWeek + '</strong>（約 7–9 小時兼職）；若維持目前設定的每週補貼 <strong>A$ ' + extraWeekly + '</strong>，則 3/9 離開寄宿家庭後，下一份工作每週只需淨存 <strong class="text-emerald-700">A$ ' + postWeeklyNeed + '</strong> 即可準時達標。';
+          }
+        }
+      };
+
+      setTimeout(window.recalcAuPairPlanUI, 400);
   </script>
  <!-- 📱 桌面小工具專屬視圖（僅在網址帶有 ?mode=widget 時顯示） -->
   <div id="desktop-embed-widget-view" class="hidden min-h-screen bg-stone-900 text-stone-100 p-3 flex flex-col justify-between gap-2.5 select-none">
