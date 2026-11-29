@@ -1128,13 +1128,7 @@
                 <label class="block font-semibold mb-1">開始日期 (必填)</label>
                 <input type="date" id="eventDate" required class="w-full p-2 border rounded-lg" onchange="updateEventTimePreview()">
              <div>
-          <label class="block text-xs font-bold text-stone-700 mb-1">🔁 重複排程（僅新增時生效）</label>
-          <select id="eventRepeatWeeks" class="w-full px-3 py-2 bg-stone-50 border border-stone-300 rounded-xl text-xs font-semibold text-stone-800">
-            <option value="1">單次事項（不重複）</option>
-            <option value="4">每週重複，連續 4 週（1 個月）</option>
-            <option value="8">每週重複，連續 8 週（2 個月）</option>
-            <option value="12">每週重複，連續 12 週（3 個月）</option>
-          </select>
+        
         </div>
               </div>
               <div>
@@ -1147,12 +1141,12 @@
               <input type="time" id="eventStartTime" class="w-full p-2 border rounded-lg" onchange="updateEventTimePreview()">
             </div>
             <div>
-              <label class="block font-semibold mb-1">🔁 重複排程 <span class="text-stone-400 font-normal">(僅新增時生效)</span></label>
+             <label class="block font-semibold mb-1">🔁 重複排程 <span class="text-stone-400 font-normal">(從該日算起，含當日)</span></label>
               <select id="eventRepeatWeeks" class="w-full p-2 border rounded-lg bg-white">
+                <option value="4" selected>每週重複，連續 4 週（含當日）</option>
                 <option value="1">單次事項（不重複）</option>
-                <option value="4">每週重複，連續 4 週（1 個月）</option>
-                <option value="8">每週重複，連續 8 週（2 個月）</option>
-                <option value="12">每週重複，連續 12 週（3 個月）</option>
+                <option value="8">每週重複，連續 8 週（含當日）</option>
+                <option value="12">每週重複，連續 12 週（含當日）</option>
               </select>
             </div>
           </div>
@@ -3739,15 +3733,20 @@ document.getElementById("eventDate").value = selectedCalendarDateStr || getLocal
         url: rawEvUrl
       };
 
-      var repeatEl = document.getElementById("eventRepeatWeeks");
-      var repeatWeeks = (!id && repeatEl) ? (parseInt(repeatEl.value, 10) || 1) : 1;
+   var repeatEl = document.getElementById("eventRepeatWeeks");
+      var repeatWeeks = repeatEl ? (parseInt(repeatEl.value, 10) || 4) : 4;
 
       if (id) {
         var idx = appState.events.findIndex(function(x) { return x.id === id; });
-        if (idx !== -1) appState.events[idx] = newEv;
+        if (idx !== -1) {
+          // 保留原本的 repeatGroupId，避免編輯單筆時失去群組關聯
+          newEv.repeatGroupId = appState.events[idx].repeatGroupId || "";
+          appState.events[idx] = newEv;
+        }
       } else {
         var sParts = startDate.split("-").map(Number);
         var eParts = endDate ? endDate.split("-").map(Number) : null;
+        var groupId = repeatWeeks > 1 ? ("grp_" + Date.now()) : "";
 
         for (var w = 0; w < repeatWeeks; w++) {
           var sObj = new Date(sParts[0], sParts[1] - 1, sParts[2] + (w * 7));
@@ -3762,25 +3761,51 @@ document.getElementById("eventDate").value = selectedCalendarDateStr || getLocal
           appState.events.push(Object.assign({}, newEv, {
             id: "ev_" + Date.now() + "_" + w,
             date: newStart,
-            endDate: newEnd
+            endDate: newEnd,
+            repeatGroupId: groupId
           }));
         }
       }
 
-  selectedCalendarDateStr = startDate;
+      selectedCalendarDateStr = startDate;
       saveState();
       closeModal("eventModal");
       renderCalendar();
       checkSmartReminders();
     };
+
     window.deleteCurrentEvent = function() {
-      if (currentEditingEventId && confirm("確定刪除此事項？")) {
+      if (!currentEditingEventId) return;
+      var targetEv = appState.events.find(function(e) { return e.id === currentEditingEventId; });
+      if (!targetEv) return;
+
+      var groupId = targetEv.repeatGroupId;
+      var sameGroupEvents = groupId ? appState.events.filter(function(e) { return e.repeatGroupId === groupId; }) : [];
+
+      if (sameGroupEvents.length > 1) {
+        // 偵測到屬於重複排程群組，詢問刪除整組或僅刪當日
+        var deleteAll = confirm(
+          "🔁 此事項為重複排程（共 " + sameGroupEvents.length + " 筆）：\n\n" +
+          "• 按【確定】：刪除該次「所有重複排程」\n" +
+          "• 按【取消】：改為「僅刪除當日」這一筆"
+        );
+        if (deleteAll) {
+          appState.events = appState.events.filter(function(e) { return e.repeatGroupId !== groupId; });
+          if (typeof showGlobalToast === "function") showGlobalToast("🗑️ 已刪除該次所有重複排程（共 " + sameGroupEvents.length + " 筆）");
+        } else {
+          if (!confirm("確定「僅刪除當日（" + targetEv.date + "）」這一筆事項嗎？")) return;
+          appState.events = appState.events.filter(function(e) { return e.id !== currentEditingEventId; });
+          if (typeof showGlobalToast === "function") showGlobalToast("🗑️ 已僅刪除當日事項");
+        }
+      } else {
+        if (!confirm("確定刪除此事項？")) return;
         appState.events = appState.events.filter(function(e) { return e.id !== currentEditingEventId; });
-        saveState();
-        closeModal("eventModal");
-        renderCalendar();
-        checkSmartReminders();
       }
+
+      saveState();
+      closeModal("eventModal");
+      renderCalendar();
+      checkSmartReminders();
     };
 // --- 日曆星星任務清單模組 (Checklist Modal - 防呆保護版) ---
     var isChecklistDirty = false;
