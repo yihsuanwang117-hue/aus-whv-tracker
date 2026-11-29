@@ -1141,10 +1141,10 @@
               <input type="time" id="eventStartTime" class="w-full p-2 border rounded-lg" onchange="updateEventTimePreview()">
             </div>
             <div>
-             <label class="block font-semibold mb-1">🔁 重複排程 <span class="text-stone-400 font-normal">(從該日算起，含當日)</span></label>
-              <select id="eventRepeatWeeks" class="w-full p-2 border rounded-lg bg-white">
-                <option value="4" selected>每週重複，連續 4 週（含當日）</option>
-                <option value="1">單次事項（不重複）</option>
+            <label class="block font-semibold mb-1">🔁 重複排程 <span class="text-stone-400 font-normal">(從該日算起，含當日)</span></label>
+         <select id="eventRepeatWeeks" class="w-full p-2 border rounded-lg bg-white">
+                <option value="1" selected>單次事項（不重複）</option>
+                <option value="4">每週重複，連續 4 週（含當日）</option>
                 <option value="8">每週重複，連續 8 週（含當日）</option>
                 <option value="12">每週重複，連續 12 週（含當日）</option>
               </select>
@@ -3733,21 +3733,44 @@ document.getElementById("eventDate").value = selectedCalendarDateStr || getLocal
         url: rawEvUrl
       };
 
-   var repeatEl = document.getElementById("eventRepeatWeeks");
-      var repeatWeeks = repeatEl ? (parseInt(repeatEl.value, 10) || 4) : 4;
+ var repeatEl = document.getElementById("eventRepeatWeeks");
+      var repeatWeeks = (repeatEl && repeatEl.value) ? parseInt(repeatEl.value, 10) : 1;
+      if (isNaN(repeatWeeks) || repeatWeeks < 1) repeatWeeks = 1;
+
+      var sParts = startDate.split("-").map(Number);
+      var eParts = endDate ? endDate.split("-").map(Number) : null;
 
       if (id) {
         var idx = appState.events.findIndex(function(x) { return x.id === id; });
         if (idx !== -1) {
-          // 保留原本的 repeatGroupId，避免編輯單筆時失去群組關聯
-          newEv.repeatGroupId = appState.events[idx].repeatGroupId || "";
-          appState.events[idx] = newEv;
+          var existingGroupId = appState.events[idx].repeatGroupId || "";
+          // 若原本是單筆行程，編輯時改成「重複 4 週」，自動補齊後面 3 週並綁定同一群組
+          if (!existingGroupId && repeatWeeks > 1) {
+            var newGroupId = "grp_" + Date.now();
+            newEv.repeatGroupId = newGroupId;
+            appState.events[idx] = newEv;
+            for (var w = 1; w < repeatWeeks; w++) {
+              var sObj = new Date(sParts[0], sParts[1] - 1, sParts[2] + (w * 7));
+              var newStart = sObj.getFullYear() + "-" + String(sObj.getMonth() + 1).padStart(2, "0") + "-" + String(sObj.getDate()).padStart(2, "0");
+              var newEnd = "";
+              if (eParts) {
+                var eObj = new Date(eParts[0], eParts[1] - 1, eParts[2] + (w * 7));
+                newEnd = eObj.getFullYear() + "-" + String(eObj.getMonth() + 1).padStart(2, "0") + "-" + String(eObj.getDate()).padStart(2, "0");
+              }
+              appState.events.push(Object.assign({}, newEv, {
+                id: "ev_" + Date.now() + "_" + w,
+                date: newStart,
+                endDate: newEnd,
+                repeatGroupId: newGroupId
+              }));
+            }
+          } else {
+            newEv.repeatGroupId = existingGroupId;
+            appState.events[idx] = newEv;
+          }
         }
       } else {
-        var sParts = startDate.split("-").map(Number);
-        var eParts = endDate ? endDate.split("-").map(Number) : null;
         var groupId = repeatWeeks > 1 ? ("grp_" + Date.now()) : "";
-
         for (var w = 0; w < repeatWeeks; w++) {
           var sObj = new Date(sParts[0], sParts[1] - 1, sParts[2] + (w * 7));
           var newStart = sObj.getFullYear() + "-" + String(sObj.getMonth() + 1).padStart(2, "0") + "-" + String(sObj.getDate()).padStart(2, "0");
