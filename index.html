@@ -639,9 +639,90 @@
             </div>
           </div>
 
-          <!-- 兼職補貼反推滑桿 -->
+         <!-- 兼職補貼反推滑桿 -->
           <div class="bg-white p-3.5 rounded-xl border border-amber-300/80 space-y-2">
-            <div class="flex items
+            <div class="flex items-center justify-between">
+              <label class="font-extrabold text-stone-800">💪 每週額外兼職 / 加時補貼目標</label>
+              <span class="font-mono font-extrabold text-sm text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-lg">+ A$ <span id="ap-extra-slider-val">200</span> / 週</span>
+            </div>
+            <input type="range" id="apExtraWeeklySlider" min="0" max="600" step="10" value="200" oninput="syncExtraSliderAndRecalc(this.value)" class="w-full accent-amber-600 cursor-pointer">
+            <div class="flex justify-between text-[10px] text-stone-400 font-mono">
+              <span>A$0 (純靠保底)</span>
+              <span>A$200 (約7h兼職)</span>
+              <span>A$400 (約14h兼職)</span>
+              <span>A$600</span>
+            </div>
+            <div id="pl-burnout-guard" class="pt-1 text-[11px] font-semibold text-emerald-700">
+              🟢 體力負荷評估：Au Pair 30h ＋ 兼職約 7h = 37h/週（節奏健康）
+            </div>
+          </div>
+
+          <!-- 階段一結算小計 -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="bg-white rounded-xl p-3 border border-stone-200">
+              <span class="text-[11px] text-stone-500 block">Au Pair 保底淨入袋</span>
+              <strong id="ap-guaranteed-total" class="text-base font-extrabold font-mono text-emerald-700 mt-0.5 block">A$ 4,160</strong>
+              <span class="text-[10px] text-stone-400">已扣除個人零用開銷</span>
+            </div>
+            <div class="bg-stone-900 text-white rounded-xl p-3">
+              <span class="text-[11px] text-amber-300 block">含兼職補貼 3 個月總存</span>
+              <strong id="ap-with-extra-total" class="text-base font-extrabold font-mono text-white mt-0.5 block">A$ 6,760</strong>
+              <span id="ap-extra-subtext" class="text-[10px] text-stone-400">含每週 +A$200 補貼</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 階段二：3/9 合約結束後自付房租衝刺期 -->
+        <div class="bg-white rounded-2xl p-5 border border-stone-200 shadow-sm space-y-4 flex flex-col justify-between">
+          <div class="space-y-4">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="px-2 py-0.5 rounded-full bg-sky-600/15 text-sky-900 font-extrabold text-[11px]">階段二｜離開寄宿家庭後（自付房租期）</span>
+                <h4 class="text-base font-extrabold text-stone-900 mt-1">💼 3/9 後全職工作與生活開銷模擬</h4>
+              </div>
+              <span id="ap-post-weeks-badge" class="px-2.5 py-1 rounded-xl bg-sky-950 text-sky-200 font-mono font-bold text-[11px] shrink-0">剩餘 16.1 週</span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2.5 bg-stone-50 p-3 rounded-xl border border-stone-200">
+              <div>
+                <label class="block text-[11px] font-bold text-stone-500 mb-1">預估稅後時薪</label>
+                <input type="number" id="postHourlyRate" value="28" oninput="saveAndRecalcAuPairPlan()" class="w-full px-2 py-1.5 bg-white border border-stone-300 rounded-lg font-mono font-bold text-stone-800 !min-h-0">
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-stone-500 mb-1">每週排班工時</label>
+                <input type="number" id="postWeeklyHours" value="38" oninput="saveAndRecalcAuPairPlan()" class="w-full px-2 py-1.5 bg-white border border-stone-300 rounded-lg font-mono font-bold text-stone-800 !min-h-0">
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-stone-500 mb-1">房租+伙食/週</label>
+                <input type="number" id="postWeeklyLivingCost" value="350" oninput="saveAndRecalcAuPairPlan()" class="w-full px-2 py-1.5 bg-white border border-stone-300 rounded-lg font-mono font-bold text-rose-600 !min-h-0">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="bg-amber-50/70 rounded-xl p-3 border border-amber-200">
+                <span class="text-[11px] text-amber-900 font-bold block">3/9 離開時剩餘目標缺口</span>
+                <strong id="ap-remaining-after-contract" class="text-base font-extrabold font-mono text-rose-600 mt-0.5 block">A$ 0</strong>
+                <span id="ap-post-weeks-text" class="text-[10px] text-stone-500">需在階段二補齊</span>
+              </div>
+              <div class="bg-stone-900 text-white rounded-xl p-3">
+                <span class="text-[11px] text-emerald-300 font-bold block">階段二最低週薪門檻 (稅後)</span>
+                <strong id="ap-post-gross-need" class="text-base font-extrabold font-mono text-emerald-300 mt-0.5 block">A$ 0 / 週</strong>
+                <span id="ap-post-net-subtext" class="text-[10px] text-stone-400">含房租 A$350 + 淨存 A$0</span>
+              </div>
+            </div>
+          </div>
+
+          <div id="pl-phase2-status-box" class="rounded-xl p-3 bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 font-semibold leading-relaxed">
+            📊 試算載入中...
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. 系統總結建議橫幅 -->
+      <div id="ap-smart-advice-bar" class="bg-white border border-stone-200 rounded-2xl p-4 text-xs text-stone-700 leading-relaxed shadow-xs">
+        💡 試算中...
+      </div>
+    </div>
    <!-- TAB 5: 城鎮探索與踩點地圖 (可擴充多城鎮架構) -->
     <div id="content-map" class="space-y-4 hidden">
       
