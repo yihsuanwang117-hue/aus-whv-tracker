@@ -574,155 +574,8 @@
       </div>
     </div>
 
- <!-- TAB 4: 工時規劃器（雙階段時間軸 ＋ 兼職補貼反推規劃器） -->
-    <div id="content-planner" class="space-y-6 hidden">
-      <!-- 1. 北極星目標缺口橫幅 -->
-      <div class="bg-gradient-to-r from-stone-900 via-stone-800 to-amber-950 text-white rounded-2xl p-5 shadow-md space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <span class="text-[11px] font-bold uppercase tracking-wider text-amber-300">🧭 留學基金雙階段路線規劃器</span>
-            <h3 class="text-base sm:text-lg font-extrabold mt-0.5">距離德國碩士目標，還需要賺多少？</h3>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <button type="button" onclick="setApPlannerMode('sprint')" class="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-extrabold cursor-pointer !min-h-0">⚡ 3/9 前存滿衝刺</button>
-            <button type="button" onclick="setApPlannerMode('balanced')" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-bold cursor-pointer !min-h-0">⚖️ 輕鬆平衡模式</button>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-3 gap-2.5 pt-2 border-t border-white/10 text-xs">
-          <div class="bg-white/5 rounded-xl p-2.5">
-            <span class="text-stone-400 block text-[11px]">留學目標總額</span>
-            <strong id="pl-target-aud" class="font-mono text-sm sm:text-base font-extrabold text-white mt-0.5 block">A$ 18,298</strong>
-            <span id="pl-target-twd-sub" class="text-[10px] text-stone-400">NT$ 400,000</span>
-          </div>
-          <div class="bg-white/5 rounded-xl p-2.5">
-            <span class="text-stone-400 block text-[11px]">目前已存淨資產</span>
-            <strong id="pl-current-aud" class="font-mono text-sm sm:text-base font-extrabold text-emerald-400 mt-0.5 block">A$ 0</strong>
-            <span class="text-[10px] text-stone-400">即時同步雙幣財務</span>
-          </div>
-          <div class="bg-amber-500/20 border border-amber-400/40 rounded-xl p-2.5">
-            <span class="text-amber-200 block text-[11px] font-bold">剩餘待賺總缺口</span>
-            <strong id="pl-total-gap-aud" class="font-mono text-sm sm:text-base font-extrabold text-amber-300 mt-0.5 block">A$ 18,298</strong>
-            <span id="pl-ideal-extra-hint" class="text-[10px] text-amber-200/80">試算中...</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- 2. 雙階段時間軸卡片（左右並排 / 手機上下排列） -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-        <!-- 階段一：Au Pair 固定合約零房租期 -->
-        <div class="bg-gradient-to-br from-amber-50 via-white to-orange-50/60 rounded-2xl p-5 border border-amber-200 shadow-sm space-y-4">
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <span class="px-2 py-0.5 rounded-full bg-amber-600/15 text-amber-900 font-extrabold text-[11px]">階段一｜零房租包吃住紅利期</span>
-              <h4 class="text-base font-extrabold text-stone-900 mt-1">🧸 Au Pair 固定合約 ＋ 兼職補貼</h4>
-            </div>
-            <span id="ap-contract-weeks-badge" class="px-2.5 py-1 rounded-xl bg-stone-900 text-amber-300 font-mono font-bold text-[11px] shrink-0">剩餘 13.0 週</span>
-          </div>
-
-          <div class="grid grid-cols-2 gap-2.5 bg-white p-3 rounded-xl border border-amber-200/80">
-            <div>
-              <label class="block text-[11px] font-bold text-stone-500 mb-1">合約開始日</label>
-              <input type="date" id="apStartDate" value="2026-12-09" onchange="saveAndRecalcAuPairPlan()" class="w-full px-2 py-1.5 bg-stone-50 border border-stone-300 rounded-lg font-mono font-bold text-stone-800 !min-h-0">
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold text-stone-500 mb-1">合約結束日 (3個月)</label>
-              <input type="date" id="apEndDate" value="2027-03-09" onchange="saveAndRecalcAuPairPlan()" class="w-full px-2 py-1.5 bg-stone-50 border border-stone-300 rounded-lg font-mono font-bold text-stone-800 !min-h-0">
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold text-stone-500 mb-1">Au Pair 固定週薪 (AUD)</label>
-              <input type="number" id="apWeeklyPay" value="350" oninput="saveAndRecalcAuPairPlan()" class="w-full px-2 py-1.5 bg-stone-50 border border-stone-300 rounded-lg font-mono font-bold text-emerald-700 !min-h-0">
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold text-stone-500 mb-1">個人零用開銷 / 週</label>
-              <input type="number" id="apPersonalSpend" value="30" oninput="saveAndRecalcAuPairPlan()" class="w-full px-2 py-1.5 bg-stone-50 border border-stone-300 rounded-lg font-mono font-bold text-rose-600 !min-h-0">
-            </div>
-          </div>
-
-         <!-- 兼職補貼反推滑桿 -->
-          <div class="bg-white p-3.5 rounded-xl border border-amber-300/80 space-y-2">
-            <div class="flex items-center justify-between">
-              <label class="font-extrabold text-stone-800">💪 每週額外兼職 / 加時補貼目標</label>
-              <span class="font-mono font-extrabold text-sm text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-lg">+ A$ <span id="ap-extra-slider-val">200</span> / 週</span>
-            </div>
-            <input type="range" id="apExtraWeeklySlider" min="0" max="600" step="10" value="200" oninput="syncExtraSliderAndRecalc(this.value)" class="w-full accent-amber-600 cursor-pointer">
-            <div class="flex justify-between text-[10px] text-stone-400 font-mono">
-              <span>A$0 (純靠保底)</span>
-              <span>A$200 (約7h兼職)</span>
-              <span>A$400 (約14h兼職)</span>
-              <span>A$600</span>
-            </div>
-            <div id="pl-burnout-guard" class="pt-1 text-[11px] font-semibold text-emerald-700">
-              🟢 體力負荷評估：Au Pair 30h ＋ 兼職約 7h = 37h/週（節奏健康）
-            </div>
-          </div>
-
-          <!-- 階段一結算小計 -->
-          <div class="grid grid-cols-2 gap-2.5">
-            <div class="bg-white rounded-xl p-3 border border-stone-200">
-              <span class="text-[11px] text-stone-500 block">Au Pair 保底淨入袋</span>
-              <strong id="ap-guaranteed-total" class="text-base font-extrabold font-mono text-emerald-700 mt-0.5 block">A$ 4,160</strong>
-              <span class="text-[10px] text-stone-400">已扣除個人零用開銷</span>
-            </div>
-            <div class="bg-stone-900 text-white rounded-xl p-3">
-              <span class="text-[11px] text-amber-300 block">含兼職補貼 3 個月總存</span>
-              <strong id="ap-with-extra-total" class="text-base font-extrabold font-mono text-white mt-0.5 block">A$ 6,760</strong>
-              <span id="ap-extra-subtext" class="text-[10px] text-stone-400">含每週 +A$200 補貼</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- 階段二：3/9 合約結束後自付房租衝刺期 -->
-        <div class="bg-white rounded-2xl p-5 border border-stone-200 shadow-sm space-y-4 flex flex-col justify-between">
-          <div class="space-y-4">
-            <div class="flex items-start justify-between gap-2">
-              <div>
-                <span class="px-2 py-0.5 rounded-full bg-sky-600/15 text-sky-900 font-extrabold text-[11px]">階段二｜離開寄宿家庭後（自付房租期）</span>
-                <h4 class="text-base font-extrabold text-stone-900 mt-1">💼 3/9 後全職工作與生活開銷模擬</h4>
-              </div>
-              <span id="ap-post-weeks-badge" class="px-2.5 py-1 rounded-xl bg-sky-950 text-sky-200 font-mono font-bold text-[11px] shrink-0">剩餘 16.1 週</span>
-            </div>
-
-            <div class="grid grid-cols-3 gap-2.5 bg-stone-50 p-3 rounded-xl border border-stone-200">
-              <div>
-                <label class="block text-[11px] font-bold text-stone-500 mb-1">預估稅後時薪</label>
-                <input type="number" id="postHourlyRate" value="28" oninput="saveAndRecalcAuPairPlan()" class="w-full px-2 py-1.5 bg-white border border-stone-300 rounded-lg font-mono font-bold text-stone-800 !min-h-0">
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold text-stone-500 mb-1">每週排班工時</label>
-                <input type="number" id="postWeeklyHours" value="38" oninput="saveAndRecalcAuPairPlan()" class="w-full px-2 py-1.5 bg-white border border-stone-300 rounded-lg font-mono font-bold text-stone-800 !min-h-0">
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold text-stone-500 mb-1">房租+伙食/週</label>
-                <input type="number" id="postWeeklyLivingCost" value="350" oninput="saveAndRecalcAuPairPlan()" class="w-full px-2 py-1.5 bg-white border border-stone-300 rounded-lg font-mono font-bold text-rose-600 !min-h-0">
-              </div>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2.5">
-              <div class="bg-amber-50/70 rounded-xl p-3 border border-amber-200">
-                <span class="text-[11px] text-amber-900 font-bold block">3/9 離開時剩餘目標缺口</span>
-                <strong id="ap-remaining-after-contract" class="text-base font-extrabold font-mono text-rose-600 mt-0.5 block">A$ 0</strong>
-                <span id="ap-post-weeks-text" class="text-[10px] text-stone-500">需在階段二補齊</span>
-              </div>
-              <div class="bg-stone-900 text-white rounded-xl p-3">
-                <span class="text-[11px] text-emerald-300 font-bold block">階段二最低週薪門檻 (稅後)</span>
-                <strong id="ap-post-gross-need" class="text-base font-extrabold font-mono text-emerald-300 mt-0.5 block">A$ 0 / 週</strong>
-                <span id="ap-post-net-subtext" class="text-[10px] text-stone-400">含房租 A$350 + 淨存 A$0</span>
-              </div>
-            </div>
-          </div>
-
-          <div id="pl-phase2-status-box" class="rounded-xl p-3 bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 font-semibold leading-relaxed">
-            📊 試算載入中...
-          </div>
-        </div>
-      </div>
-
-      <!-- 3. 系統總結建議橫幅 -->
-      <div id="ap-smart-advice-bar" class="bg-white border border-stone-200 rounded-2xl p-4 text-xs text-stone-700 leading-relaxed shadow-xs">
-        💡 試算中...
-      </div>
-    </div>
+<!-- TAB 4: 工時規劃器 -->
+    <div id="content-planner" class="space-y-6 hidden"></div>
    <!-- TAB 5: 城鎮探索與踩點地圖 (可擴充多城鎮架構) -->
     <div id="content-map" class="space-y-4 hidden">
       
@@ -7246,217 +7099,27 @@ return '<button type="button" onclick="selectTownPlace(\'' + p.id + '\', true)" 
       });
     }
 // ==========================================
-      // 🧸 雙階段工時與兼職補貼反推規劃器（TAB 4 專屬）
-      // ==========================================
-      window.syncExtraSliderAndRecalc = function(val) {
-        var labelEl = document.getElementById('ap-extra-slider-val');
-        if (labelEl) labelEl.textContent = val;
-        window.saveAndRecalcAuPairPlan();
-      };
-
-      window.setApPlannerMode = function(mode) {
-        var slider = document.getElementById('apExtraWeeklySlider');
-        if (!slider) return;
-        if (mode === 'sprint') {
-          var targetExtra = parseInt(slider.dataset.idealSprint || '250', 10);
-          slider.value = Math.min(600, Math.max(0, targetExtra));
-        } else {
-          slider.value = 150;
-        }
-        window.syncExtraSliderAndRecalc(slider.value);
-      };
-
-      window.saveAndRecalcAuPairPlan = function() {
-        var sEl = document.getElementById('apStartDate');
-        var eEl = document.getElementById('apEndDate');
-        var wPayEl = document.getElementById('apWeeklyPay');
-        var pSpendEl = document.getElementById('apPersonalSpend');
-        var extraSlider = document.getElementById('apExtraWeeklySlider');
-        var postRateEl = document.getElementById('postHourlyRate');
-        var postHoursEl = document.getElementById('postWeeklyHours');
-        var postLivingEl = document.getElementById('postWeeklyLivingCost');
-        if (!sEl || !eEl || !wPayEl || !extraSlider) return;
-
-        var cfg = {
-          startDate: sEl.value || '2026-12-09',
-          endDate: eEl.value || '2027-03-09',
-          weeklyPay: parseFloat(wPayEl.value) || 0,
-          personalSpend: pSpendEl ? (parseFloat(pSpendEl.value) || 0) : 30,
-          extraWeekly: parseFloat(extraSlider.value) || 0,
-          postHourly: postRateEl ? (parseFloat(postRateEl.value) || 28) : 28,
-          postHours: postHoursEl ? (parseFloat(postHoursEl.value) || 38) : 38,
-          postLiving: postLivingEl ? (parseFloat(postLivingEl.value) || 350) : 350
-        };
-
-        if (typeof appState === 'object' && appState) {
-          appState.auPairContract = cfg;
-          if (typeof saveState === 'function') saveState();
-        }
-        window.recalcAuPairPlanUI();
-      };
-
-      window.recalcAuPairPlanUI = function() {
-        var sEl = document.getElementById('apStartDate');
-        var eEl = document.getElementById('apEndDate');
-        var wPayEl = document.getElementById('apWeeklyPay');
-        var pSpendEl = document.getElementById('apPersonalSpend');
-        var extraSlider = document.getElementById('apExtraWeeklySlider');
-        var postRateEl = document.getElementById('postHourlyRate');
-        var postHoursEl = document.getElementById('postWeeklyHours');
-        var postLivingEl = document.getElementById('postWeeklyLivingCost');
-        if (!sEl || !eEl || !wPayEl || !extraSlider) return;
-
-        if (typeof appState === 'object' && appState && appState.auPairContract && !sEl.dataset.loaded) {
-          var c = appState.auPairContract;
-          sEl.value = c.startDate || '2026-12-09';
-          eEl.value = c.endDate || '2027-03-09';
-          wPayEl.value = c.weeklyPay !== undefined ? c.weeklyPay : 350;
-          if (pSpendEl) pSpendEl.value = c.personalSpend !== undefined ? c.personalSpend : 30;
-          extraSlider.value = c.extraWeekly !== undefined ? c.extraWeekly : 200;
-          if (postRateEl) postRateEl.value = c.postHourly !== undefined ? c.postHourly : 28;
-          if (postHoursEl) postHoursEl.value = c.postHours !== undefined ? c.postHours : 38;
-          if (postLivingEl) postLivingEl.value = c.postLiving !== undefined ? c.postLiving : 350;
-          sEl.dataset.loaded = '1';
-        }
-
-        var extraWeekly = parseFloat(extraSlider.value) || 0;
-        var labelEl = document.getElementById('ap-extra-slider-val');
-        if (labelEl) labelEl.textContent = extraWeekly;
-
-        var startDt = new Date((sEl.value || '2026-12-09') + 'T00:00:00');
-        var endDt = new Date((eEl.value || '2027-03-09') + 'T00:00:00');
-        var totalApWeeks = Math.max(0, Math.round((endDt - startDt) / 86400000) / 7);
-
-        var today = new Date();
-        today.setHours(0, 0, 0, 0);
-        var effectiveStart = today > startDt ? today : startDt;
-        var remainApWeeks = Math.max(0, Math.round((endDt - effectiveStart) / 86400000) / 7);
-
-        var weeklyPay = parseFloat(wPayEl.value) || 0;
-        var personalSpend = pSpendEl ? (parseFloat(pSpendEl.value) || 0) : 30;
-        var netBaseWeekly = Math.max(0, weeklyPay - personalSpend);
-
-        var guaranteedTotal = Math.round(remainApWeeks * netBaseWeekly);
-        var withExtraTotal = Math.round(remainApWeeks * (netBaseWeekly + extraWeekly));
-
-        // 讀取雙幣財務目標與現有存款
-        var rate = (typeof appState === 'object' && appState && appState.exchangeRate) ? parseFloat(appState.exchangeRate) : 21.86;
-        if (!rate || rate <= 0) rate = 21.86;
-        var targetTwd = (typeof appState === 'object' && appState && appState.targetSavingsTWD) ? parseFloat(appState.targetSavingsTWD) : 400000;
-        var currentNtdText = (document.getElementById('totalSavingsNTD') || {}).textContent || '0';
-        var currentNtd = parseFloat(currentNtdText.replace(/[^\d.-]/g, '')) || 0;
-
-        var targetAud = Math.round(targetTwd / rate);
-        var currentAud = Math.round(currentNtd / rate);
-        var currentGapAud = Math.max(0, Math.round((targetTwd - currentNtd) / rate));
-
-        // 階段二計算（3/9 之後到最終目標日）
-        var finalTargetStr = ((document.getElementById('cardTargetDate') || {}).textContent || '2027-06-30').trim();
-        var finalTargetDt = new Date(finalTargetStr + 'T00:00:00');
-        var postApWeeks = Math.max(0, Math.round((finalTargetDt - endDt) / 86400000) / 7);
-
-        var gapAfterPhase1 = Math.max(0, currentGapAud - withExtraTotal);
-        var postWeeklyNetNeed = postApWeeks > 0 ? Math.ceil(gapAfterPhase1 / postApWeeks) : gapAfterPhase1;
-
-        var postHourly = postRateEl ? (parseFloat(postRateEl.value) || 28) : 28;
-        var postHours = postHoursEl ? (parseFloat(postHoursEl.value) || 38) : 38;
-        var postLiving = postLivingEl ? (parseFloat(postLivingEl.value) || 350) : 350;
-
-        var postMinGrossWeekly = gapAfterPhase1 > 0 ? (postWeeklyNetNeed + postLiving) : 0;
-        var postPlannedNetWeekly = (postHourly * postHours) - postLiving;
-        var postPlannedTotalNet = Math.round(postPlannedNetWeekly * postApWeeks);
-
-        var idealExtraPerWeek = remainApWeeks > 0 ? Math.max(0, Math.ceil((currentGapAud - guaranteedTotal) / remainApWeeks)) : 0;
-        extraSlider.dataset.idealSprint = idealExtraPerWeek;
-
-        // 更新北極星橫幅
-        document.getElementById('pl-target-aud').textContent = 'A$ ' + targetAud.toLocaleString();
-        document.getElementById('pl-target-twd-sub').textContent = 'NT$ ' + Math.round(targetTwd).toLocaleString();
-        document.getElementById('pl-current-aud').textContent = 'A$ ' + currentAud.toLocaleString();
-        document.getElementById('pl-total-gap-aud').textContent = 'A$ ' + currentGapAud.toLocaleString();
-        document.getElementById('pl-ideal-extra-hint').textContent = remainApWeeks > 0 ? ('若3/9前存滿需 +A$' + idealExtraPerWeek + '/週') : '合約期已結束';
-
-        // 更新階段一卡片
-        document.getElementById('ap-contract-weeks-badge').textContent = '剩餘 ' + remainApWeeks.toFixed(1) + ' 週 / 共 ' + totalApWeeks.toFixed(1) + ' 週';
-        document.getElementById('ap-guaranteed-total').textContent = 'A$ ' + guaranteedTotal.toLocaleString();
-        document.getElementById('ap-with-extra-total').textContent = 'A$ ' + withExtraTotal.toLocaleString();
-        document.getElementById('ap-extra-subtext').textContent = '含每週 +A$' + extraWeekly + ' 兼職補貼';
-
-        // 體力負荷評估（假設兼職時薪約 $28/hr）
-        var estExtraHours = Math.round((extraWeekly / 28) * 10) / 10;
-        var totalWeeklyHours = Math.round((30 + estExtraHours) * 10) / 10;
-        var guardEl = document.getElementById('pl-burnout-guard');
-        if (guardEl) {
-          if (totalWeeklyHours > 45) {
-            guardEl.className = 'pt-1 text-[11px] font-bold text-rose-600';
-            guardEl.textContent = '🔴 體力警示：Au Pair 30h ＋ 兼職約 ' + estExtraHours + 'h = ' + totalWeeklyHours + 'h/週（容易過勞，建議分配部分缺口到 3/9 後）';
-          } else if (totalWeeklyHours > 40) {
-            guardEl.className = 'pt-1 text-[11px] font-bold text-amber-700';
-            guardEl.textContent = '🟡 體力評估：Au Pair 30h ＋ 兼職約 ' + estExtraHours + 'h = ' + totalWeeklyHours + 'h/週（微忙碌但可達成）';
-          } else {
-            guardEl.className = 'pt-1 text-[11px] font-semibold text-emerald-700';
-            guardEl.textContent = '🟢 體力評估：Au Pair 30h ＋ 兼職約 ' + estExtraHours + 'h = ' + totalWeeklyHours + 'h/週（節奏健康可持續）';
-          }
-        }
-
-        // 更新階段二卡片
-        document.getElementById('ap-post-weeks-badge').textContent = (eEl.value || '3/9').slice(5) + ' 後剩 ' + postApWeeks.toFixed(1) + ' 週';
-        document.getElementById('ap-remaining-after-contract').textContent = 'A$ ' + gapAfterPhase1.toLocaleString();
-        document.getElementById('ap-post-weeks-text').textContent = gapAfterPhase1 === 0 ? '🎉 3/9 前已提前達成 100% 目標！' : ('平均每週需淨存 A$ ' + postWeeklyNetNeed);
-        document.getElementById('ap-post-gross-need').textContent = 'A$ ' + postMinGrossWeekly.toLocaleString() + ' / 週';
-        document.getElementById('ap-post-net-subtext').textContent = gapAfterPhase1 === 0 ? '3/9 後賺的錢全為歐洲旅費' : ('含房租生活 A$' + postLiving + ' + 淨存 A$' + postWeeklyNetNeed);
-
-        var p2Box = document.getElementById('pl-phase2-status-box');
-        if (p2Box) {
-          if (gapAfterPhase1 === 0) {
-            p2Box.className = 'rounded-xl p-3 bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 font-semibold leading-relaxed';
-            p2Box.innerHTML = '🎉 <strong>提前達標！</strong>依照目前階段一的設定，你在 3/9 離開寄宿家庭時就已存滿 40 萬留學目標；若 3/9 後繼續以時薪 A$' + postHourly + ' 做 ' + postHours + 'h，還能額外多存 <strong>A$ ' + Math.max(0, postPlannedTotalNet).toLocaleString() + '</strong> 作為德國安家費！';
-          } else if (postPlannedTotalNet >= gapAfterPhase1) {
-            var surplus = postPlannedTotalNet - gapAfterPhase1;
-            p2Box.className = 'rounded-xl p-3 bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 font-semibold leading-relaxed';
-            p2Box.innerHTML = '✅ <strong>路線可行！</strong>3/9 後找一份稅後時薪 <strong>A$' + postHourly + '</strong>、每週 <strong>' + postHours + ' 小時</strong>的工作，扣掉每週 A$' + postLiving + ' 房租生活費後，可如期填平剩餘缺口並多存 <strong>A$ ' + surplus.toLocaleString() + '</strong>。';
-          } else {
-            var shortfall = gapAfterPhase1 - Math.max(0, postPlannedTotalNet);
-            p2Box.className = 'rounded-xl p-3 bg-rose-50 border border-rose-200 text-[11px] text-rose-900 font-semibold leading-relaxed';
-            p2Box.innerHTML = '⚠️ <strong>目前排班仍有 A$ ' + shortfall.toLocaleString() + ' 缺口：</strong>建議把左側「Au Pair 兼職補貼滑桿」再往右拉高，或將 3/9 後的目標時薪／工時往上調整。';
-          }
-        }
-
-        var adviceEl = document.getElementById('ap-smart-advice-bar');
-        if (adviceEl) {
-          adviceEl.innerHTML = '📌 <strong>戰略總結：</strong>Au Pair 期間（12/9～3/9）最大的價值是<strong>省下約 A$ 4,500 房租與伙食費</strong>。你不需要每週去改主業設定，只要專注守住「每週固定 $' + weeklyPay + ' + 兼職補貼 $' + extraWeekly + '」的節奏，並在雙幣財務裡隨手記帳，這裡的剩餘缺口就會自動跟著你的實際存款即時更新。';
-        }
-      };
-      setTimeout(window.recalcAuPairPlanUI, 400);
+   // 停用舊版主副業規劃器
+      window.renderPlanner = function() {};
+      window.updatePlannerUI = function() {};
   </script>
 
   <!-- 📱 桌面小工具專屬視圖（僅在網址帶有 ?mode=widget 時顯示） -->
   <div id="desktop-embed-widget-view" class="hidden min-h-screen bg-stone-900 text-stone-100 p-3 flex flex-col justify-between gap-2.5 select-none">
-    <!-- 上半部：今日日期與日曆任務速覽 + 快加任務 -->
     <div class="bg-stone-800/90 border border-stone-700 rounded-2xl p-3 space-y-2">
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <span id="widget-view-date" class="px-2 py-0.5 rounded-lg bg-amber-500/20 text-amber-300 font-mono text-xs font-extrabold">今日</span>
           <span class="text-xs font-bold text-stone-300">今日日曆任務</span>
         </div>
-        <button type="button" onclick="quickAddTodayTaskPrompt()" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 active:scale-95 text-white text-xs font-bold cursor-pointer !min-h-0 shadow-xs">
-          ＋ 隨手加任務
-        </button>
+        <button type="button" onclick="quickAddTodayTaskPrompt()" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 active:scale-95 text-white text-xs font-bold cursor-pointer !min-h-0 shadow-xs">＋ 隨手加任務</button>
       </div>
-      <div id="widget-view-events-list" class="text-xs text-stone-200 space-y-1 max-h-24 overflow-y-auto pr-1">
-        <p class="text-stone-400">載入今日行程中...</p>
-      </div>
+      <div id="widget-view-events-list" class="text-xs text-stone-200 space-y-1 max-h-24 overflow-y-auto pr-1"><p class="text-stone-400">載入今日行程中...</p></div>
     </div>
-
-    <!-- 下半部：極速記支出 / 記收入大按鈕 ＋ 完整版傳送門 -->
     <div class="space-y-2">
       <div class="grid grid-cols-2 gap-2.5">
-        <button type="button" onclick="openTxModal('expense')" class="py-3 rounded-2xl bg-rose-600 hover:bg-rose-500 active:scale-95 text-white text-sm font-extrabold flex items-center justify-center gap-1.5 shadow-md cursor-pointer !min-h-0">
-          <span>－</span> 記支出
-        </button>
-        <button type="button" onclick="openTxModal('income')" class="py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-sm font-extrabold flex items-center justify-center gap-1.5 shadow-md cursor-pointer !min-h-0">
-          <span>＋</span> 記收入
-        </button>
+        <button type="button" onclick="openTxModal('expense')" class="py-3 rounded-2xl bg-rose-600 hover:bg-rose-500 active:scale-95 text-white text-sm font-extrabold flex items-center justify-center gap-1.5 shadow-md cursor-pointer !min-h-0"><span>－</span> 記支出</button>
+        <button type="button" onclick="openTxModal('income')" class="py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-sm font-extrabold flex items-center justify-center gap-1.5 shadow-md cursor-pointer !min-h-0"><span>＋</span> 記收入</button>
       </div>
       <div class="flex items-center justify-between text-[11px] text-stone-400 px-1">
         <span id="widget-view-sync-status">☁️ 資料與主網頁即時同步</span>
@@ -7465,54 +7128,30 @@ return '<button type="button" onclick="selectTownPlace(\'' + p.id + '\', true)" 
     </div>
   </div>
 
-  <!-- 獨立腳本區塊：不受前面任何語法影響，100% 必定執行 -->
+  <!-- 🧸 動態多階段工時規劃引擎（階段一 Au Pair ＋ 階段二起可無限新增彈性工時 ＋ 下方白色大統整卡片） -->
   <script>
-    // ==========================================
-    // 🧸 動態多階段工時規劃引擎（移除舊版主副業 ＋ 支援不穩定工時區間 ＋ 連動白色總結卡）
-    // ==========================================
-    (function mountDynamicPlannerEngine() {
-      var PLANNER_HTML =
-        '<div id="aupair-master-wrapper" class="space-y-5 mb-6">' +
-          '<!-- 1. 北極星目標缺口橫幅 -->' +
+    (function() {
+      var HTML_UI =
+        '<div id="aupair-master-wrapper" class="space-y-5">' +
           '<div class="bg-gradient-to-r from-stone-900 via-stone-800 to-amber-950 text-white rounded-2xl p-5 shadow-md space-y-3">' +
             '<div class="flex flex-wrap items-center justify-between gap-2">' +
-              '<div>' +
-                '<span class="text-[11px] font-bold uppercase tracking-wider text-amber-300">🧭 留學基金動態多階段路線規劃器</span>' +
-                '<h3 class="text-base sm:text-lg font-extrabold mt-0.5">距離德國碩士目標，還需要賺多少？</h3>' +
-              '</div>' +
+              '<div><span class="text-[11px] font-bold uppercase tracking-wider text-amber-300">🧭 留學基金動態多階段路線規劃器</span><h3 class="text-base sm:text-lg font-extrabold mt-0.5">距離德國碩士目標，還需要賺多少？</h3></div>' +
               '<div class="flex items-center gap-1.5">' +
                 '<button type="button" onclick="setApPlannerMode(\'sprint\')" class="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-extrabold cursor-pointer !min-h-0">⚡ 3/9 前存滿衝刺</button>' +
                 '<button type="button" onclick="setApPlannerMode(\'balanced\')" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-bold cursor-pointer !min-h-0">⚖️ 輕鬆平衡模式</button>' +
               '</div>' +
             '</div>' +
             '<div class="grid grid-cols-3 gap-2.5 pt-2 border-t border-white/10 text-xs">' +
-              '<div class="bg-white/5 rounded-xl p-2.5">' +
-                '<span class="text-stone-400 block text-[11px]">留學目標總額</span>' +
-                '<strong id="pl-target-aud" class="font-mono text-sm sm:text-base font-extrabold text-white mt-0.5 block">A$ 18,298</strong>' +
-                '<span id="pl-target-twd-sub" class="text-[10px] text-stone-400">NT$ 400,000</span>' +
-              '</div>' +
-              '<div class="bg-white/5 rounded-xl p-2.5">' +
-                '<span class="text-stone-400 block text-[11px]">目前已存淨資產</span>' +
-                '<strong id="pl-current-aud" class="font-mono text-sm sm:text-base font-extrabold text-emerald-400 mt-0.5 block">A$ 0</strong>' +
-                '<span class="text-[10px] text-stone-400">即時同步雙幣財務</span>' +
-              '</div>' +
-              '<div class="bg-amber-500/20 border border-amber-400/40 rounded-xl p-2.5">' +
-                '<span class="text-amber-200 block text-[11px] font-bold">剩餘待賺總缺口</span>' +
-                '<strong id="pl-total-gap-aud" class="font-mono text-sm sm:text-base font-extrabold text-amber-300 mt-0.5 block">A$ 18,298</strong>' +
-                '<span id="pl-ideal-extra-hint" class="text-[10px] text-amber-200/80">試算中...</span>' +
-              '</div>' +
+              '<div class="bg-white/5 rounded-xl p-2.5"><span class="text-stone-400 block text-[11px]">留學目標總額</span><strong id="pl-target-aud" class="font-mono text-sm sm:text-base font-extrabold text-white mt-0.5 block">A$ 18,298</strong><span id="pl-target-twd-sub" class="text-[10px] text-stone-400">NT$ 400,000</span></div>' +
+              '<div class="bg-white/5 rounded-xl p-2.5"><span class="text-stone-400 block text-[11px]">目前已存淨資產</span><strong id="pl-current-aud" class="font-mono text-sm sm:text-base font-extrabold text-emerald-400 mt-0.5 block">A$ 0</strong><span class="text-[10px] text-stone-400">即時同步雙幣財務</span></div>' +
+              '<div class="bg-amber-500/20 border border-amber-400/40 rounded-xl p-2.5"><span class="text-amber-200 block text-[11px] font-bold">剩餘待賺總缺口</span><strong id="pl-total-gap-aud" class="font-mono text-sm sm:text-base font-extrabold text-amber-300 mt-0.5 block">A$ 18,298</strong><span id="pl-ideal-extra-hint" class="text-[10px] text-amber-200/80">試算中...</span></div>' +
             '</div>' +
           '</div>' +
 
-          '<!-- 2. 階段一（Au Pair 固定合約）＋ 階段二起（可無限新增工作階段，支援不穩定工時區間） -->' +
           '<div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs items-start">' +
-            '<!-- 階段一：Au Pair 固定合約 -->' +
             '<div class="bg-gradient-to-br from-amber-50 via-white to-orange-50/60 rounded-2xl p-5 border border-amber-200 shadow-sm space-y-4">' +
               '<div class="flex items-start justify-between gap-2">' +
-                '<div>' +
-                  '<span class="px-2 py-0.5 rounded-full bg-amber-600/15 text-amber-900 font-extrabold text-[11px]">階段一｜零房租包吃住紅利期</span>' +
-                  '<h4 class="text-base font-extrabold text-stone-900 mt-1">🧸 Au Pair 固定合約 ＋ 兼職補貼</h4>' +
-                '</div>' +
+                '<div><span class="px-2 py-0.5 rounded-full bg-amber-600/15 text-amber-900 font-extrabold text-[11px]">階段一｜零房租包吃住紅利期</span><h4 class="text-base font-extrabold text-stone-900 mt-1">🧸 Au Pair 固定合約 ＋ 兼職補貼</h4></div>' +
                 '<span id="ap-contract-weeks-badge" class="px-2.5 py-1 rounded-xl bg-stone-900 text-amber-300 font-mono font-bold text-[11px] shrink-0">剩餘 13.0 週</span>' +
               '</div>' +
               '<div class="grid grid-cols-2 gap-2.5 bg-white p-3 rounded-xl border border-amber-200/80">' +
@@ -7522,10 +7161,7 @@ return '<button type="button" onclick="selectTownPlace(\'' + p.id + '\', true)" 
                 '<div><label class="block text-[11px] font-bold text-stone-500 mb-1">個人零用開銷 / 週</label><input type="number" id="apPersonalSpend" value="30" oninput="saveAndRecalcAuPairPlan()" class="w-full px-2 py-1.5 bg-stone-50 border border-stone-300 rounded-lg font-mono font-bold text-rose-600 !min-h-0"></div>' +
               '</div>' +
               '<div class="bg-white p-3.5 rounded-xl border border-amber-300/80 space-y-2">' +
-                '<div class="flex items-center justify-between">' +
-                  '<label class="font-extrabold text-stone-800">💪 每週額外兼職 / 加時補貼目標</label>' +
-                  '<span class="font-mono font-extrabold text-sm text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-lg">+ A$ <span id="ap-extra-slider-val">200</span> / 週</span>' +
-                '</div>' +
+                '<div class="flex items-center justify-between"><label class="font-extrabold text-stone-800">💪 每週額外兼職 / 加時補貼目標</label><span class="font-mono font-extrabold text-sm text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-lg">+ A$ <span id="ap-extra-slider-val">200</span> / 週</span></div>' +
                 '<input type="range" id="apExtraWeeklySlider" min="0" max="600" step="10" value="200" oninput="syncExtraSliderAndRecalc(this.value)" class="w-full accent-amber-600 cursor-pointer">' +
                 '<div class="flex justify-between text-[10px] text-stone-400 font-mono"><span>A$0 (純靠保底)</span><span>A$200 (約7h兼職)</span><span>A$400 (約14h兼職)</span><span>A$600</span></div>' +
                 '<div id="pl-burnout-guard" class="pt-1 text-[11px] font-semibold text-emerald-700">🟢 體力負荷評估：計算中...</div>' +
@@ -7536,84 +7172,40 @@ return '<button type="button" onclick="selectTownPlace(\'' + p.id + '\', true)" 
               '</div>' +
             '</div>' +
 
-            '<!-- 階段二起：可無限新增後續工作階段（支援不穩定工時區間） -->' +
             '<div class="bg-white rounded-2xl p-5 border border-stone-200 shadow-sm space-y-3.5">' +
               '<div class="flex items-center justify-between gap-2">' +
-                '<div>' +
-                  '<span class="px-2 py-0.5 rounded-full bg-sky-600/15 text-sky-900 font-extrabold text-[11px]">階段二起｜合約後新工作與彈性排班</span>' +
-                  '<h4 class="text-base font-extrabold text-stone-900 mt-1">💼 後續工作階段（支援不穩定工時區間）</h4>' +
-                '</div>' +
+                '<div><span class="px-2 py-0.5 rounded-full bg-sky-600/15 text-sky-900 font-extrabold text-[11px]">階段二起｜合約後新工作與彈性排班</span><h4 class="text-base font-extrabold text-stone-900 mt-1">💼 後續工作階段（支援不穩定工時）</h4></div>' +
                 '<button type="button" onclick="addSubsequentWorkStage()" class="px-3 py-1.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-extrabold cursor-pointer shadow-xs shrink-0 !min-h-0">＋ 新增工作階段</button>' +
               '</div>' +
-              '<p class="text-[11px] text-stone-500">若未來接的新工作時數不固定，可設定<strong>「最低保底工時 ～ 樂觀預估工時」</strong>，系統會同時計算保守與樂觀存錢區間。</p>' +
+              '<p class="text-[11px] text-stone-500">若未來接的新工作時數不固定，可設定<strong>「保底工時 ～ 樂觀工時」</strong>，系統會自動計算保守與樂觀存錢區間。</p>' +
               '<div id="subsequent-stages-container" class="space-y-3"></div>' +
               '<div id="pl-phase2-status-box" class="rounded-xl p-3 bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 font-semibold leading-relaxed">📊 試算載入中...</div>' +
             '</div>' +
           '</div>' +
 
-          '<!-- 3. 保留並升級的下方「白色大統整卡片」（即時連動所有階段與雙幣財務） -->' +
           '<div id="planner-unified-summary-card" class="bg-white rounded-2xl p-5 sm:p-6 border border-stone-200 shadow-sm space-y-4">' +
             '<div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-stone-100">' +
-              '<div>' +
-                '<span class="text-[11px] font-extrabold uppercase tracking-wider text-amber-800">📊 離澳前總資產大統整（即時連動雙幣財務 ＋ 全部工作階段）</span>' +
-                '<h4 class="text-base font-extrabold text-stone-900 mt-0.5">預期最終總存款與德國碩士目標達成率</h4>' +
-              '</div>' +
+              '<div><span class="text-[11px] font-extrabold uppercase tracking-wider text-amber-800">📊 離澳前總資產大統整（即時連動雙幣財務 ＋ 全部工作階段）</span><h4 class="text-base font-extrabold text-stone-900 mt-0.5">預期最終總存款與德國碩士目標達成率</h4></div>' +
               '<span id="sum-final-badge" class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 font-mono font-extrabold text-xs">預估達標率 0%</span>' +
             '</div>' +
-
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">' +
-              '<div class="bg-stone-50 rounded-xl p-3.5 border border-stone-200/80">' +
-                '<span class="text-stone-500 block text-[11px]">1. 目前帳面已存淨資產</span>' +
-                '<strong id="sum-current-twd" class="text-base sm:text-lg font-extrabold font-mono text-stone-900 mt-1 block">NT$ 0</strong>' +
-                '<span id="sum-current-aud" class="text-[11px] font-mono text-stone-500">約 A$ 0</span>' +
-              '</div>' +
-              '<div class="bg-amber-50/60 rounded-xl p-3.5 border border-amber-200/80">' +
-                '<span class="text-amber-900 font-bold block text-[11px]">2. 階段一 Au Pair 預估淨存</span>' +
-                '<strong id="sum-ap-twd" class="text-base sm:text-lg font-extrabold font-mono text-amber-900 mt-1 block">+ NT$ 0</strong>' +
-                '<span id="sum-ap-aud" class="text-[11px] font-mono text-amber-800/80">+ A$ 0（零房租期）</span>' +
-              '</div>' +
-              '<div class="bg-sky-50/60 rounded-xl p-3.5 border border-sky-200/80">' +
-                '<span class="text-sky-900 font-bold block text-[11px]">3. 階段二起新工作預估淨存</span>' +
-                '<strong id="sum-post-twd" class="text-base sm:text-lg font-extrabold font-mono text-sky-900 mt-1 block">+ NT$ 0</strong>' +
-                '<span id="sum-post-range-aud" class="text-[11px] font-mono text-sky-800/80">保守 A$0 ～ 樂觀 A$0</span>' +
-              '</div>' +
-              '<div class="bg-stone-900 text-white rounded-xl p-3.5">' +
-                '<span class="text-amber-300 font-bold block text-[11px]">4. 離澳前預估最終總存款</span>' +
-                '<strong id="sum-grand-twd" class="text-base sm:text-lg font-extrabold font-mono text-emerald-300 mt-1 block">NT$ 0</strong>' +
-                '<span id="sum-grand-aud" class="text-[11px] font-mono text-stone-300">約 A$ 0（保守保底 A$0）</span>' +
-              '</div>' +
+            '<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">' +
+              '<div class="bg-stone-50 rounded-xl p-3.5 border border-stone-200/80"><span class="text-stone-500 block text-[11px]">1. 目前帳面已存淨資產</span><strong id="sum-current-twd" class="text-base sm:text-lg font-extrabold font-mono text-stone-900 mt-1 block">NT$ 0</strong><span id="sum-current-aud" class="text-[11px] font-mono text-stone-500">約 A$ 0</span></div>' +
+              '<div class="bg-amber-50/60 rounded-xl p-3.5 border border-amber-200/80"><span class="text-amber-900 font-bold block text-[11px]">2. 階段一 Au Pair 預估淨存</span><strong id="sum-ap-twd" class="text-base sm:text-lg font-extrabold font-mono text-amber-900 mt-1 block">+ NT$ 0</strong><span id="sum-ap-aud" class="text-[11px] font-mono text-amber-800/80">+ A$ 0（零房租期）</span></div>' +
+              '<div class="bg-sky-50/60 rounded-xl p-3.5 border border-sky-200/80"><span class="text-sky-900 font-bold block text-[11px]">3. 階段二起新工作預估淨存</span><strong id="sum-post-twd" class="text-base sm:text-lg font-extrabold font-mono text-sky-900 mt-1 block">+ NT$ 0</strong><span id="sum-post-range-aud" class="text-[11px] font-mono text-sky-800/80">保守 A$0 ～ 樂觀 A$0</span></div>' +
+              '<div class="bg-stone-900 text-white rounded-xl p-3.5"><span class="text-amber-300 font-bold block text-[11px]">4. 離澳前預估最終總存款</span><strong id="sum-grand-twd" class="text-base sm:text-lg font-extrabold font-mono text-emerald-300 mt-1 block">NT$ 0</strong><span id="sum-grand-aud" class="text-[11px] font-mono text-stone-300">約 A$ 0（保底 A$0）</span></div>' +
             '</div>' +
-
             '<div class="space-y-1.5">' +
-              '<div class="flex justify-between text-[11px] font-bold">' +
-                '<span class="text-stone-600">全階段累計達成進度（現有存款 ＋ 階段一 ＋ 階段二起）</span>' +
-                '<span id="sum-progress-text" class="font-mono text-stone-900">0% / 目標 NT$ 400,000</span>' +
-              '</div>' +
-              '<div class="w-full h-3 bg-stone-100 rounded-full overflow-hidden border border-stone-200 p-0.5">' +
-                '<div id="sum-progress-bar" class="h-full bg-gradient-to-r from-amber-500 via-emerald-500 to-teal-500 rounded-full transition-all duration-300" style="width: 0%"></div>' +
-              '</div>' +
+              '<div class="flex justify-between text-[11px] font-bold"><span class="text-stone-600">全階段累計達成進度（現有存款 ＋ 階段一 ＋ 階段二起）</span><span id="sum-progress-text" class="font-mono text-stone-900">0% / 目標 NT$ 400,000</span></div>' +
+              '<div class="w-full h-3 bg-stone-100 rounded-full overflow-hidden border border-stone-200 p-0.5"><div id="sum-progress-bar" class="h-full bg-gradient-to-r from-amber-500 via-emerald-500 to-teal-500 rounded-full transition-all duration-300" style="width: 0%"></div></div>' +
             '</div>' +
           '</div>' +
         '</div>';
 
-      var DEFAULT_STAGES = [
-        {
-          id: 'st_default_1',
-          name: '合約後全職 / 彈性新工作',
-          startDate: '2027-03-10',
-          endDate: '2027-06-30',
-          hourlyRate: 28,
-          minHours: 28,
-          maxHours: 38,
-          weeklyLivingCost: 350
-        }
-      ];
+      var DEFAULT_STAGES = [{ id: 'st_default_1', name: '合約後全職 / 彈性新工作', startDate: '2027-03-10', endDate: '2027-06-30', hourlyRate: 28, minHours: 28, maxHours: 38, weeklyLivingCost: 350 }];
 
       function getWorkStages() {
         if (typeof appState === 'object' && appState) {
-          if (!Array.isArray(appState.workStages) || appState.workStages.length === 0) {
-            appState.workStages = JSON.parse(JSON.stringify(DEFAULT_STAGES));
-          }
+          if (!Array.isArray(appState.workStages) || appState.workStages.length === 0) appState.workStages = JSON.parse(JSON.stringify(DEFAULT_STAGES));
           return appState.workStages;
         }
         return DEFAULT_STAGES;
@@ -7623,40 +7215,29 @@ return '<button type="button" onclick="selectTownPlace(\'' + p.id + '\', true)" 
         var container = document.getElementById('subsequent-stages-container');
         if (!container) return;
         var stages = getWorkStages();
-
         container.innerHTML = stages.map(function(st, idx) {
           var sDt = new Date((st.startDate || '2027-03-10') + 'T00:00:00');
           var eDt = new Date((st.endDate || '2027-06-30') + 'T00:00:00');
           var wks = Math.max(0, Math.round((eDt - sDt) / 86400000) / 7);
           var minNetW = ((parseFloat(st.hourlyRate) || 0) * (parseFloat(st.minHours) || 0)) - (parseFloat(st.weeklyLivingCost) || 0);
           var maxNetW = ((parseFloat(st.hourlyRate) || 0) * (parseFloat(st.maxHours) || 0)) - (parseFloat(st.weeklyLivingCost) || 0);
-
           return '<div class="p-3.5 rounded-xl bg-stone-50 border border-stone-200 space-y-2.5">' +
             '<div class="flex items-center justify-between gap-2">' +
-              '<div class="flex items-center gap-1.5 flex-1">' +
-                '<span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-900 font-mono font-bold text-[10px]">#' + (idx + 1) + '</span>' +
-                '<input type="text" value="' + (st.name || '').replace(/"/g, '&quot;') + '" onchange="updateWorkStageField(\'' + st.id + '\', \'name\', this.value)" placeholder="輸入工作名稱（如：農場/咖啡廳）" class="w-full px-2 py-1 bg-white border border-stone-300 rounded-lg font-bold text-stone-900 text-xs !min-h-0">' +
-              '</div>' +
+              '<div class="flex items-center gap-1.5 flex-1"><span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-900 font-mono font-bold text-[10px]">#' + (idx + 1) + '</span><input type="text" value="' + (st.name || '').replace(/"/g, '&quot;') + '" onchange="updateWorkStageField(\'' + st.id + '\', \'name\', this.value)" placeholder="輸入工作名稱" class="w-full px-2 py-1 bg-white border border-stone-300 rounded-lg font-bold text-stone-900 text-xs !min-h-0"></div>' +
               '<span class="font-mono text-[11px] font-bold text-sky-800 shrink-0">' + wks.toFixed(1) + ' 週</span>' +
-              (stages.length > 1 ? '<button type="button" onclick="removeWorkStage(\'' + st.id + '\')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[11px] cursor-pointer !min-h-0" title="刪除此階段">✕</button>' : '') +
+              (stages.length > 1 ? '<button type="button" onclick="removeWorkStage(\'' + st.id + '\')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[11px] cursor-pointer !min-h-0">✕</button>' : '') +
             '</div>' +
-
             '<div class="grid grid-cols-2 gap-2">' +
               '<div><label class="block text-[10px] font-bold text-stone-500 mb-0.5">開始日</label><input type="date" value="' + (st.startDate || '') + '" onchange="updateWorkStageField(\'' + st.id + '\', \'startDate\', this.value)" class="w-full px-2 py-1 bg-white border border-stone-300 rounded-lg font-mono text-[11px] font-bold !min-h-0"></div>' +
               '<div><label class="block text-[10px] font-bold text-stone-500 mb-0.5">結束日</label><input type="date" value="' + (st.endDate || '') + '" onchange="updateWorkStageField(\'' + st.id + '\', \'endDate\', this.value)" class="w-full px-2 py-1 bg-white border border-stone-300 rounded-lg font-mono text-[11px] font-bold !min-h-0"></div>' +
             '</div>' +
-
             '<div class="grid grid-cols-4 gap-1.5">' +
               '<div><label class="block text-[10px] font-bold text-stone-500 mb-0.5">稅後時薪</label><input type="number" value="' + (st.hourlyRate || 0) + '" oninput="updateWorkStageField(\'' + st.id + '\', \'hourlyRate\', this.value)" class="w-full px-1.5 py-1 bg-white border border-stone-300 rounded-lg font-mono text-[11px] font-bold text-stone-800 !min-h-0"></div>' +
               '<div><label class="block text-[10px] font-bold text-amber-800 mb-0.5">保底時數/週</label><input type="number" value="' + (st.minHours || 0) + '" oninput="updateWorkStageField(\'' + st.id + '\', \'minHours\', this.value)" class="w-full px-1.5 py-1 bg-white border border-amber-300 rounded-lg font-mono text-[11px] font-bold text-amber-900 !min-h-0"></div>' +
               '<div><label class="block text-[10px] font-bold text-emerald-700 mb-0.5">樂觀時數/週</label><input type="number" value="' + (st.maxHours || 0) + '" oninput="updateWorkStageField(\'' + st.id + '\', \'maxHours\', this.value)" class="w-full px-1.5 py-1 bg-white border border-emerald-300 rounded-lg font-mono text-[11px] font-bold text-emerald-800 !min-h-0"></div>' +
               '<div><label class="block text-[10px] font-bold text-rose-600 mb-0.5">生活開銷/週</label><input type="number" value="' + (st.weeklyLivingCost || 0) + '" oninput="updateWorkStageField(\'' + st.id + '\', \'weeklyLivingCost\', this.value)" class="w-full px-1.5 py-1 bg-white border border-stone-300 rounded-lg font-mono text-[11px] font-bold text-rose-600 !min-h-0"></div>' +
             '</div>' +
-
-            '<div class="flex items-center justify-between text-[11px] pt-1 border-t border-stone-200/80">' +
-              '<span class="text-stone-500">扣除生活費後每週淨存區間：</span>' +
-              '<span class="font-mono font-extrabold text-sky-900">A$ ' + Math.round(minNetW) + ' ～ A$ ' + Math.round(maxNetW) + ' / 週</span>' +
-            '</div>' +
+            '<div class="flex items-center justify-between text-[11px] pt-1 border-t border-stone-200/80"><span class="text-stone-500">扣除生活費後每週淨存區間：</span><span class="font-mono font-extrabold text-sky-900">A$ ' + Math.round(minNetW) + ' ～ A$ ' + Math.round(maxNetW) + ' / 週</span></div>' +
           '</div>';
         }).join('');
       };
@@ -7664,17 +7245,7 @@ return '<button type="button" onclick="selectTownPlace(\'' + p.id + '\', true)" 
       window.addSubsequentWorkStage = function() {
         var stages = getWorkStages();
         var last = stages[stages.length - 1];
-        var nextStart = last && last.endDate ? last.endDate : '2027-05-01';
-        stages.push({
-          id: 'st_' + Date.now(),
-          name: '新接工作階段 #' + (stages.length + 1),
-          startDate: nextStart,
-          endDate: '2027-06-30',
-          hourlyRate: 29,
-          minHours: 25,
-          maxHours: 38,
-          weeklyLivingCost: 350
-        });
+        stages.push({ id: 'st_' + Date.now(), name: '新接工作階段 #' + (stages.length + 1), startDate: (last && last.endDate) ? last.endDate : '2027-05-01', endDate: '2027-06-30', hourlyRate: 29, minHours: 25, maxHours: 38, weeklyLivingCost: 350 });
         if (typeof saveState === 'function') saveState();
         window.renderSubsequentStagesList();
         window.recalcAuPairPlanUI();
@@ -7690,18 +7261,11 @@ return '<button type="button" onclick="selectTownPlace(\'' + p.id + '\', true)" 
       };
 
       window.updateWorkStageField = function(stageId, field, value) {
-        var stages = getWorkStages();
-        var target = stages.find(function(s) { return s.id === stageId; });
+        var target = getWorkStages().find(function(s) { return s.id === stageId; });
         if (!target) return;
-        if (field === 'name' || field === 'startDate' || field === 'endDate') {
-          target[field] = value;
-        } else {
-          target[field] = parseFloat(value) || 0;
-        }
+        target[field] = (field === 'name' || field === 'startDate' || field === 'endDate') ? value : (parseFloat(value) || 0);
         if (typeof saveState === 'function') saveState();
-        if (field === 'startDate' || field === 'endDate') {
-          window.renderSubsequentStagesList();
-        }
+        if (field === 'startDate' || field === 'endDate') window.renderSubsequentStagesList();
         window.recalcAuPairPlanUI();
       };
 
@@ -7714,43 +7278,22 @@ return '<button type="button" onclick="selectTownPlace(\'' + p.id + '\', true)" 
       window.setApPlannerMode = function(mode) {
         var slider = document.getElementById('apExtraWeeklySlider');
         if (!slider) return;
-        if (mode === 'sprint') {
-          var targetExtra = parseInt(slider.dataset.idealSprint || '250', 10);
-          slider.value = Math.min(600, Math.max(0, targetExtra));
-        } else {
-          slider.value = 150;
-        }
+        slider.value = (mode === 'sprint') ? Math.min(600, Math.max(0, parseInt(slider.dataset.idealSprint || '250', 10))) : 150;
         window.syncExtraSliderAndRecalc(slider.value);
       };
 
       window.saveAndRecalcAuPairPlan = function() {
-        var sEl = document.getElementById('apStartDate');
-        var eEl = document.getElementById('apEndDate');
-        var wPayEl = document.getElementById('apWeeklyPay');
-        var pSpendEl = document.getElementById('apPersonalSpend');
-        var extraSlider = document.getElementById('apExtraWeeklySlider');
+        var sEl = document.getElementById('apStartDate'), eEl = document.getElementById('apEndDate'), wPayEl = document.getElementById('apWeeklyPay'), pSpendEl = document.getElementById('apPersonalSpend'), extraSlider = document.getElementById('apExtraWeeklySlider');
         if (!sEl || !eEl || !wPayEl || !extraSlider) return;
-
-        var cfg = {
-          startDate: sEl.value || '2026-12-09',
-          endDate: eEl.value || '2027-03-09',
-          weeklyPay: parseFloat(wPayEl.value) || 0,
-          personalSpend: pSpendEl ? (parseFloat(pSpendEl.value) || 0) : 30,
-          extraWeekly: parseFloat(extraSlider.value) || 0
-        };
         if (typeof appState === 'object' && appState) {
-          appState.auPairContract = cfg;
+          appState.auPairContract = { startDate: sEl.value || '2026-12-09', endDate: eEl.value || '2027-03-09', weeklyPay: parseFloat(wPayEl.value) || 0, personalSpend: pSpendEl ? (parseFloat(pSpendEl.value) || 0) : 30, extraWeekly: parseFloat(extraSlider.value) || 0 };
           if (typeof saveState === 'function') saveState();
         }
         window.recalcAuPairPlanUI();
       };
 
       window.recalcAuPairPlanUI = function() {
-        var sEl = document.getElementById('apStartDate');
-        var eEl = document.getElementById('apEndDate');
-        var wPayEl = document.getElementById('apWeeklyPay');
-        var pSpendEl = document.getElementById('apPersonalSpend');
-        var extraSlider = document.getElementById('apExtraWeeklySlider');
+        var sEl = document.getElementById('apStartDate'), eEl = document.getElementById('apEndDate'), wPayEl = document.getElementById('apWeeklyPay'), pSpendEl = document.getElementById('apPersonalSpend'), extraSlider = document.getElementById('apExtraWeeklySlider');
         if (!sEl || !eEl || !wPayEl || !extraSlider) return;
 
         if (typeof appState === 'object' && appState && appState.auPairContract && !sEl.dataset.loaded) {
@@ -7770,31 +7313,22 @@ return '<button type="button" onclick="selectTownPlace(\'' + p.id + '\', true)" 
         var startDt = new Date((sEl.value || '2026-12-09') + 'T00:00:00');
         var endDt = new Date((eEl.value || '2027-03-09') + 'T00:00:00');
         var totalApWeeks = Math.max(0, Math.round((endDt - startDt) / 86400000) / 7);
-
-        var today = new Date();
-        today.setHours(0, 0, 0, 0);
-        var effectiveStart = today > startDt ? today : startDt;
-        var remainApWeeks = Math.max(0, Math.round((endDt - effectiveStart) / 86400000) / 7);
+        var today = new Date(); today.setHours(0, 0, 0, 0);
+        var remainApWeeks = Math.max(0, Math.round((endDt - (today > startDt ? today : startDt)) / 86400000) / 7);
 
         var weeklyPay = parseFloat(wPayEl.value) || 0;
         var personalSpend = pSpendEl ? (parseFloat(pSpendEl.value) || 0) : 30;
         var netBaseWeekly = Math.max(0, weeklyPay - personalSpend);
-
         var guaranteedTotalAud = Math.round(remainApWeeks * netBaseWeekly);
         var phase1TotalAud = Math.round(remainApWeeks * (netBaseWeekly + extraWeekly));
 
-        var stages = getWorkStages();
-        var phase2MinAud = 0;
-        var phase2MaxAud = 0;
-        stages.forEach(function(st) {
+        var phase2MinAud = 0, phase2MaxAud = 0;
+        getWorkStages().forEach(function(st) {
           var stStart = new Date((st.startDate || '2027-03-10') + 'T00:00:00');
           var stEnd = new Date((st.endDate || '2027-06-30') + 'T00:00:00');
-          var effStStart = today > stStart ? today : stStart;
-          var remWks = Math.max(0, Math.round((stEnd - effStStart) / 86400000) / 7);
-          var minNet = ((parseFloat(st.hourlyRate) || 0) * (parseFloat(st.minHours) || 0)) - (parseFloat(st.weeklyLivingCost) || 0);
-          var maxNet = ((parseFloat(st.hourlyRate) || 0) * (parseFloat(st.maxHours) || 0)) - (parseFloat(st.weeklyLivingCost) || 0);
-          phase2MinAud += remWks * minNet;
-          phase2MaxAud += remWks * maxNet;
+          var remWks = Math.max(0, Math.round((stEnd - (today > stStart ? today : stStart)) / 86400000) / 7);
+          phase2MinAud += remWks * (((parseFloat(st.hourlyRate) || 0) * (parseFloat(st.minHours) || 0)) - (parseFloat(st.weeklyLivingCost) || 0));
+          phase2MaxAud += remWks * (((parseFloat(st.hourlyRate) || 0) * (parseFloat(st.maxHours) || 0)) - (parseFloat(st.weeklyLivingCost) || 0));
         });
         phase2MinAud = Math.round(phase2MinAud);
         phase2MaxAud = Math.round(phase2MaxAud);
@@ -7803,8 +7337,7 @@ return '<button type="button" onclick="selectTownPlace(\'' + p.id + '\', true)" 
         var rate = (typeof appState === 'object' && appState && (appState.fxRate || appState.exchangeRate)) ? parseFloat(appState.fxRate || appState.exchangeRate) : 22.0;
         if (!rate || rate <= 0) rate = 22.0;
         var targetTwd = (typeof appState === 'object' && appState && (appState.targetNTD || appState.targetSavingsTWD)) ? parseFloat(appState.targetNTD || appState.targetSavingsTWD) : 400000;
-        var currentNtdText = (document.getElementById('totalSavingsNTD') || {}).textContent || '0';
-        var currentNtd = parseFloat(currentNtdText.replace(/[^\d.-]/g, '')) || 0;
+        var currentNtd = parseFloat(((document.getElementById('totalSavingsNTD') || {}).textContent || '0').replace(/[^\d.-]/g, '')) || 0;
 
         var targetAud = Math.round(targetTwd / rate);
         var currentAud = Math.round(currentNtd / rate);
@@ -7817,7 +7350,6 @@ return '<button type="button" onclick="selectTownPlace(\'' + p.id + '\', true)" 
         document.getElementById('pl-current-aud').textContent = 'A$ ' + currentAud.toLocaleString();
         document.getElementById('pl-total-gap-aud').textContent = 'A$ ' + currentGapAud.toLocaleString();
         document.getElementById('pl-ideal-extra-hint').textContent = remainApWeeks > 0 ? ('若3/9前存滿需 +A$' + idealExtraPerWeek + '/週') : '合約期已結束';
-
         document.getElementById('ap-contract-weeks-badge').textContent = '剩餘 ' + remainApWeeks.toFixed(1) + ' 週 / 共 ' + totalApWeeks.toFixed(1) + ' 週';
         document.getElementById('ap-guaranteed-total').textContent = 'A$ ' + guaranteedTotalAud.toLocaleString();
         document.getElementById('ap-with-extra-total').textContent = 'A$ ' + phase1TotalAud.toLocaleString();
@@ -7827,16 +7359,8 @@ return '<button type="button" onclick="selectTownPlace(\'' + p.id + '\', true)" 
         var totalWeeklyHours = Math.round((30 + estExtraHours) * 10) / 10;
         var guardEl = document.getElementById('pl-burnout-guard');
         if (guardEl) {
-          if (totalWeeklyHours > 45) {
-            guardEl.className = 'pt-1 text-[11px] font-bold text-rose-600';
-            guardEl.textContent = '🔴 體力警示：Au Pair 30h ＋ 兼職約 ' + estExtraHours + 'h = ' + totalWeeklyHours + 'h/週（容易過勞，建議分配部分缺口到後續階段）';
-          } else if (totalWeeklyHours > 40) {
-            guardEl.className = 'pt-1 text-[11px] font-bold text-amber-700';
-            guardEl.textContent = '🟡 體力評估：Au Pair 30h ＋ 兼職約 ' + estExtraHours + 'h = ' + totalWeeklyHours + 'h/週（微忙碌但可達成）';
-          } else {
-            guardEl.className = 'pt-1 text-[11px] font-semibold text-emerald-700';
-            guardEl.textContent = '🟢 體力評估：Au Pair 30h ＋ 兼職約 ' + estExtraHours + 'h = ' + totalWeeklyHours + 'h/週（節奏健康可持續）';
-          }
+          guardEl.className = totalWeeklyHours > 45 ? 'pt-1 text-[11px] font-bold text-rose-600' : (totalWeeklyHours > 40 ? 'pt-1 text-[11px] font-bold text-amber-700' : 'pt-1 text-[11px] font-semibold text-emerald-700');
+          guardEl.textContent = (totalWeeklyHours > 45 ? '🔴 體力警示：' : (totalWeeklyHours > 40 ? '🟡 體力評估：' : '🟢 體力評估：')) + 'Au Pair 30h ＋ 兼職約 ' + estExtraHours + 'h = ' + totalWeeklyHours + 'h/週';
         }
 
         var gapAfterPhase1 = Math.max(0, currentGapAud - phase1TotalAud);
@@ -7844,5 +7368,52 @@ return '<button type="button" onclick="selectTownPlace(\'' + p.id + '\', true)" 
         if (p2Box) {
           if (gapAfterPhase1 === 0) {
             p2Box.className = 'rounded-xl p-3 bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 font-semibold leading-relaxed';
-            p2Box.innerHTML = '🎉 <strong>3/9 離開寄宿家庭前已存
-   
+            p2Box.innerHTML = '🎉 <strong>3/9 離開寄宿家庭前已存滿 100% 目標！</strong>後續工作階段預估可再多存 <strong>A$ ' + phase2MinAud.toLocaleString() + ' ～ A$ ' + phase2MaxAud.toLocaleString() + '</strong> 作為歐洲旅費。';
+          } else if (phase2MinAud >= gapAfterPhase1) {
+            p2Box.className = 'rounded-xl p-3 bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 font-semibold leading-relaxed';
+            p2Box.innerHTML = '✅ <strong>極度穩健！</strong>就算後續工作遇到淡季只拿「保底最低時數」，仍可淨存 <strong>A$ ' + phase2MinAud.toLocaleString() + '</strong>，足以 100% 填平剩餘缺口（A$ ' + gapAfterPhase1.toLocaleString() + '）！';
+          } else if (phase2MaxAud >= gapAfterPhase1) {
+            p2Box.className = 'rounded-xl p-3 bg-amber-50 border border-amber-200 text-[11px] text-amber-900 font-semibold leading-relaxed';
+            p2Box.innerHTML = '⚖️ <strong>需維持中高工時：</strong>後續階段預估可存 <strong>A$ ' + phase2MinAud.toLocaleString() + ' ～ A$ ' + phase2MaxAud.toLocaleString() + '</strong>，需接近樂觀工時才能填滿剩餘缺口（A$ ' + gapAfterPhase1.toLocaleString() + '）。';
+          } else {
+            p2Box.className = 'rounded-xl p-3 bg-rose-50 border border-rose-200 text-[11px] text-rose-900 font-semibold leading-relaxed';
+            p2Box.innerHTML = '⚠️ <strong>預估仍有約 A$ ' + (gapAfterPhase1 - phase2MidAud).toLocaleString() + ' 缺口：</strong>建議調高左側 Au Pair 兼職補貼，或點擊「＋ 新增工作階段」延長工作週數。';
+          }
+        }
+
+        var phase1Twd = Math.round(phase1TotalAud * rate);
+        var phase2MidTwd = Math.round(phase2MidAud * rate);
+        var grandMidAud = currentAud + phase1TotalAud + phase2MidAud;
+        var grandMinAud = currentAud + phase1TotalAud + phase2MinAud;
+        var grandMidTwd = Math.round(currentNtd + phase1Twd + phase2MidTwd);
+        var finalPct = targetTwd > 0 ? Math.min(100, Math.round((grandMidTwd / targetTwd) * 100)) : 0;
+
+        document.getElementById('sum-current-twd').textContent = 'NT$ ' + Math.round(currentNtd).toLocaleString();
+        document.getElementById('sum-current-aud').textContent = '約 A$ ' + currentAud.toLocaleString();
+        document.getElementById('sum-ap-twd').textContent = '+ NT$ ' + phase1Twd.toLocaleString();
+        document.getElementById('sum-ap-aud').textContent = '+ A$ ' + phase1TotalAud.toLocaleString() + '（零房租期）';
+        document.getElementById('sum-post-twd').textContent = '+ NT$ ' + phase2MidTwd.toLocaleString();
+        document.getElementById('sum-post-range-aud').textContent = '保守 A$' + phase2MinAud.toLocaleString() + ' ～ 樂觀 A$' + phase2MaxAud.toLocaleString();
+        document.getElementById('sum-grand-twd').textContent = 'NT$ ' + grandMidTwd.toLocaleString();
+        document.getElementById('sum-grand-aud').textContent = '約 A$ ' + grandMidAud.toLocaleString() + '（保底 A$' + grandMinAud.toLocaleString() + '）';
+        document.getElementById('sum-final-badge').textContent = '預估達標率 ' + finalPct + '%';
+        document.getElementById('sum-progress-text').textContent = finalPct + '% / 目標 NT$ ' + Math.round(targetTwd).toLocaleString();
+        document.getElementById('sum-progress-bar').style.width = finalPct + '%';
+      };
+
+      function bootPlanner() {
+        var planner = document.getElementById('content-planner');
+        if (!planner) return;
+        if (!document.getElementById('aupair-master-wrapper')) {
+          planner.innerHTML = HTML_UI;
+          window.renderSubsequentStagesList();
+        }
+        window.recalcAuPairPlanUI();
+      }
+
+      bootPlanner();
+      setInterval(bootPlanner, 600);
+    })();
+  </script>
+</body>
+</html>
