@@ -222,39 +222,167 @@
       <div id="smartReminderList" class="mt-3 space-y-1.5 text-xs"></div>
     </div>
 
-   <!-- TAB 0: 🍅 專注推進與任務累積紀錄 (ADHD 友善 / YPT 風格) -->
+   <!-- TAB 0: 🍅 專注推進與雙軌週節奏時間軸 (Plan vs Actual + Now Line) -->
     <div id="content-guide" class="space-y-6"></div>
     <script>
-      (function mountFocusYptDashboard() {
+      (function mountDualTrackFocusPlanner() {
         var DEFAULT_FOCUS_CATS = [
-          { id: 'fc_master', name: '🎓 德國碩士申請 (1-6月)', color: '#d97706' },
-          { id: 'fc_neuro',  name: '🧠 神經科學筆試惡補', color: '#7c3aed' },
-          { id: 'fc_star',   name: '🌟 星光計畫教學＋備課', color: '#0284c7' },
-          { id: 'fc_lang',   name: '🇩🇪🇪🇸 語言學習 (德/西語)', color: '#059669' },
-          { id: 'fc_paper',  name: '📄 新 Paper 與技術追蹤', color: '#4f46e5' },
-          { id: 'fc_aupair', name: '🧸 Au Pair 家庭工作', color: '#db2777' },
-          { id: 'fc_dayjob', name: '☕ 白天打工 (Kenmore/Indooroopilly)', color: '#ea580c' },
-          { id: 'fc_remote', name: '💻 遠端第二份副業', color: '#0d9488' }
+          { id: 'fc_master', name: '🎓 德國碩士申請 (1-6月)', color: '#d97706', energy: 'high' },
+          { id: 'fc_neuro',  name: '🧠 神經科學筆試惡補', color: '#7c3aed', energy: 'high' },
+          { id: 'fc_star',   name: '🌟 星光計畫教學＋備課', color: '#0284c7', energy: 'mid' },
+          { id: 'fc_lang',   name: '🇩🇪🇪🇸 語言學習 (德/西語)', color: '#059669', energy: 'mid' },
+          { id: 'fc_paper',  name: '📄 新 Paper 與技術追蹤', color: '#4f46e5', energy: 'mid' },
+          { id: 'fc_aupair', name: '🧸 Au Pair 家庭工作', color: '#db2777', energy: 'anchor' },
+          { id: 'fc_dayjob', name: '☕ 白天打工 (Kenmore/Indooroopilly)', color: '#ea580c', energy: 'anchor' },
+          { id: 'fc_remote', name: '💻 遠端第二份副業', color: '#0d9488', energy: 'mid' },
+          { id: 'fc_sport',  name: '🏃‍♀️ 運動與身體重啟', color: '#16a34a', energy: 'low' },
+          { id: 'fc_chill',  name: '🔋 合法放空充電', color: '#64748b', energy: 'low' }
         ];
+
+        var DAYS_META = [
+          { idx: 1, short: '週一', en: 'Mon' },
+          { idx: 2, short: '週二', en: 'Tue' },
+          { idx: 3, short: '週三', en: 'Wed' },
+          { idx: 4, short: '週四', en: 'Thu' },
+          { idx: 5, short: '週五', en: 'Fri' },
+          { idx: 6, short: '週六', en: 'Sat' },
+          { idx: 0, short: '週日', en: 'Sun' }
+        ];
+
+        var START_HOUR = 6;   // 06:00
+        var END_HOUR = 23;    // 23:00
+        var PX_PER_HOUR = 36; // 每小時高度 36px，整日 17 小時 = 612px
 
         var timerInterval = null;
         var totalSeconds = 25 * 60;
         var remainingSeconds = 25 * 60;
         var isRunning = false;
         var selectedDurationMin = 25;
+        var sessionStartTimeStr = null; // 記錄按下開始的確切時間 (HH:MM)
         var activeFilterCatId = 'ALL';
+        var isFocusCatManagerOpen = false;
+        var isArchiveModalOpen = false;
+        var draggedBlockId = null;
+
+        function buildDefaultMasterBlocks() {
+          var list = [];
+          // 每日固定 Au Pair 雙端錨點：06:30-08:30 & 17:00-20:00
+          [1, 2, 3, 4, 5, 6, 0].forEach(function(d) {
+            list.push({ id: 'blk_ap_am_' + d, day: d, start: '06:30', end: '08:30', catId: 'fc_aupair', label: '早餐/送小孩', locked: true, source: 'anchor' });
+            list.push({ id: 'blk_ap_pm_' + d, day: d, start: '17:00', end: '20:00', catId: 'fc_aupair', label: '晚餐/哄睡', locked: true, source: 'anchor' });
+          });
+          // 週一、週三 21:00-22:00 星光計畫線上教學
+          [1, 3].forEach(function(d) {
+            list.push({ id: 'blk_star_live_' + d, day: d, start: '21:00', end: '22:00', catId: 'fc_star', label: '星光線上教學', locked: true, source: 'anchor' });
+          });
+          // 預設 AI 建議骨架（可隨時重排或拖拉）
+          list.push({ id: 'blk_ai_1', day: 1, start: '09:30', end: '11:30', catId: 'fc_neuro', label: '神經科學惡補', locked: false, source: 'ai' });
+          list.push({ id: 'blk_ai_2', day: 2, start: '09:30', end: '11:30', catId: 'fc_master', label: '德國碩士申請', locked: false, source: 'ai' });
+          list.push({ id: 'blk_ai_3', day: 3, start: '09:30', end: '11:30', catId: 'fc_neuro', label: '神經科學惡補', locked: false, source: 'ai' });
+          list.push({ id: 'blk_ai_4', day: 4, start: '09:30', end: '11:30', catId: 'fc_master', label: '德國碩士申請', locked: false, source: 'ai' });
+          list.push({ id: 'blk_ai_5', day: 5, start: '09:30', end: '11:00', catId: 'fc_lang', label: '德語/西語學習', locked: false, source: 'ai' });
+          list.push({ id: 'blk_ai_6', day: 2, start: '14:30', end: '15:30', catId: 'fc_sport', label: '運動重啟', locked: false, source: 'ai' });
+          list.push({ id: 'blk_ai_7', day: 4, start: '14:30', end: '15:30', catId: 'fc_sport', label: '運動重啟', locked: false, source: 'ai' });
+          list.push({ id: 'blk_ai_8', day: 1, start: '20:00', end: '20:45', catId: 'fc_star', label: '星光備課', locked: false, source: 'ai' });
+          list.push({ id: 'blk_ai_9', day: 3, start: '20:00', end: '20:45', catId: 'fc_star', label: '星光備課', locked: false, source: 'ai' });
+          list.push({ id: 'blk_ai_10', day: 6, start: '10:00', end: '11:30', catId: 'fc_paper', label: '追新 Paper/技術', locked: false, source: 'ai' });
+          list.push({ id: 'blk_ai_11', day: 0, start: '13:30', end: '16:30', catId: 'fc_chill', label: '合法放空充電', locked: false, source: 'ai' });
+          return list;
+        }
 
         function ensureFocusState() {
           if (typeof appState === 'object' && appState) {
             if (!Array.isArray(appState.focusCategories) || appState.focusCategories.length === 0) {
               appState.focusCategories = JSON.parse(JSON.stringify(DEFAULT_FOCUS_CATS));
             }
-            if (!Array.isArray(appState.focusLogs)) {
-              appState.focusLogs = [];
+            if (!Array.isArray(appState.focusLogs)) appState.focusLogs = [];
+            if (!appState.weeklySchedule) {
+              var masterInit = buildDefaultMasterBlocks();
+              appState.weeklySchedule = {
+                activeMode: 'current', // 'master' | 'current'
+                masterBlocks: masterInit,
+                currentBlocks: JSON.parse(JSON.stringify(masterInit)),
+                archives: []
+              };
             }
-            return { cats: appState.focusCategories, logs: appState.focusLogs };
+            if (!Array.isArray(appState.weeklySchedule.masterBlocks)) appState.weeklySchedule.masterBlocks = buildDefaultMasterBlocks();
+            if (!Array.isArray(appState.weeklySchedule.currentBlocks)) appState.weeklySchedule.currentBlocks = JSON.parse(JSON.stringify(appState.weeklySchedule.masterBlocks));
+            if (!Array.isArray(appState.weeklySchedule.archives)) appState.weeklySchedule.archives = [];
+            return {
+              cats: appState.focusCategories,
+              logs: appState.focusLogs,
+              sched: appState.weeklySchedule
+            };
           }
-          return { cats: DEFAULT_FOCUS_CATS, logs: [] };
+          var m = buildDefaultMasterBlocks();
+          return {
+            cats: DEFAULT_FOCUS_CATS,
+            logs: [],
+            sched: { activeMode: 'current', masterBlocks: m, currentBlocks: JSON.parse(JSON.stringify(m)), archives: [] }
+          };
+        }
+
+        function getZonedNowInfo() {
+          var tz = (typeof appState !== 'undefined' && appState && appState.userTimeZone) ? appState.userTimeZone : 'Australia/Brisbane';
+          var now = new Date();
+          try {
+            var parts = new Intl.DateTimeFormat('en-US', {
+              timeZone: tz,
+              year: 'numeric', month: '2-digit', day: '2-digit',
+              hour: '2-digit', minute: '2-digit', hour12: false, weekday: 'short'
+            }).formatToParts(now);
+            var map = {};
+            parts.forEach(function(p) { map[p.type] = p.value; });
+            var wdMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+            var hr = parseInt(map.hour, 10) % 24;
+            var mn = parseInt(map.minute, 10);
+            var dateStr = map.year + '-' + map.month + '-' + map.day;
+            return {
+              dateStr: dateStr,
+              dayOfWeek: wdMap[map.weekday] !== undefined ? wdMap[map.weekday] : now.getDay(),
+              hour: hr,
+              minute: mn,
+              timeStr: String(hr).padStart(2, '0') + ':' + String(mn).padStart(2, '0')
+            };
+          } catch (e) {
+            var y = now.getFullYear(), m = String(now.getMonth() + 1).padStart(2, '0'), d = String(now.getDate()).padStart(2, '0');
+            var h = now.getHours(), min = now.getMinutes();
+            return {
+              dateStr: y + '-' + m + '-' + d,
+              dayOfWeek: now.getDay(),
+              hour: h,
+              minute: min,
+              timeStr: String(h).padStart(2, '0') + ':' + String(min).padStart(2, '0')
+            };
+          }
+        }
+
+        function getCurrentWeekDateMap(todayInfo) {
+          // 計算本週週一至週日的 YYYY-MM-DD 對照表
+          var p = todayInfo.dateStr.split('-').map(Number);
+          var base = new Date(p[0], p[1] - 1, p[2]);
+          var dow = base.getDay(); // 0=Sun, 1=Mon...
+          var diffToMon = (dow === 0) ? -6 : (1 - dow);
+          var monday = new Date(base.getFullYear(), base.getMonth(), base.getDate() + diffToMon);
+          var map = {};
+          for (var i = 0; i < 7; i++) {
+            var dt = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+            var ds = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+            map[dt.getDay()] = ds;
+          }
+          return map;
+        }
+
+        function timeToMinutes(hhmm) {
+          var parts = (hhmm || '09:00').split(':').map(Number);
+          return (parts[0] || 0) * 60 + (parts[1] || 0);
+        }
+
+        function minutesToTime(totalMins) {
+          var clamped = Math.max(START_HOUR * 60, Math.min(END_HOUR * 60, Math.round(totalMins)));
+          var h = Math.floor(clamped / 60);
+          var m = clamped % 60;
+          return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
         }
 
         function playGentleChime() {
@@ -289,11 +417,307 @@
           return h + ' 小時 ' + (rem > 0 ? rem + ' 分' : '');
         }
 
+        // --- 雙軌週排程操作 API ---
+        window.switchScheduleMode = function(mode) {
+          var st = ensureFocusState();
+          st.sched.activeMode = mode;
+          if (typeof saveState === 'function') saveState();
+          renderFocusUI();
+        };
+
+        window.copyMasterToCurrentWeek = function() {
+          var st = ensureFocusState();
+          if (!confirm('確定要用「📌 常態固定週」覆蓋目前的「🔄 本週臨時微調」嗎？')) return;
+          st.sched.currentBlocks = JSON.parse(JSON.stringify(st.sched.masterBlocks));
+          st.sched.activeMode = 'current';
+          if (typeof saveState === 'function') saveState();
+          if (typeof showGlobalToast === 'function') showGlobalToast('🔄 已將常態週課表同步至本週！');
+          renderFocusUI();
+        };
+
+        window.saveCurrentToMasterWeek = function() {
+          var st = ensureFocusState();
+          if (!confirm('確定要把目前這份排程設為以後每週套用的「📌 常態固定週」嗎？')) return;
+          st.sched.masterBlocks = JSON.parse(JSON.stringify(st.sched.currentBlocks));
+          if (typeof saveState === 'function') saveState();
+          if (typeof showGlobalToast === 'function') showGlobalToast('📌 已更新常態固定週模板！');
+          renderFocusUI();
+        };
+
+        window.toggleBlockLock = function(blockId, evt) {
+          if (evt) evt.stopPropagation();
+          var st = ensureFocusState();
+          var list = st.sched.activeMode === 'master' ? st.sched.masterBlocks : st.sched.currentBlocks;
+          var blk = list.find(function(b) { return b.id === blockId; });
+          if (!blk) return;
+          blk.locked = !blk.locked;
+          if (typeof saveState === 'function') saveState();
+          if (typeof showGlobalToast === 'function') showGlobalToast(blk.locked ? '🔒 已鎖定時段' : '🔓 已解鎖，現在可拖拉換位或點擊改時間');
+          renderFocusUI();
+        };
+
+        window.toggleWinterTeachingBreak = function() {
+          var st = ensureFocusState();
+          var list = st.sched.activeMode === 'master' ? st.sched.masterBlocks : st.sched.currentBlocks;
+          var hasLiveClass = list.some(function(b) { return b.catId === 'fc_star' && b.start === '21:00'; });
+
+          if (hasLiveClass) {
+            // 進入 1/20 - 2/15 寒假停課空檔：移除週一/三 21:00 線上課
+            var filtered = list.filter(function(b) { return !(b.catId === 'fc_star' && b.start === '21:00'); });
+            if (st.sched.activeMode === 'master') st.sched.masterBlocks = filtered;
+            else st.sched.currentBlocks = filtered;
+            if (typeof showGlobalToast === 'function') showGlobalToast('❄️ 已套用 1/20–2/15 寒假停課空檔（週一三 21:00 已釋出）');
+          } else {
+            // 恢復 2/15 開課：補回週一/三 21:00-22:00 線上課
+            [1, 3].forEach(function(d) {
+              list.push({ id: 'blk_star_live_' + d + '_' + Date.now(), day: d, start: '21:00', end: '22:00', catId: 'fc_star', label: '星光線上教學', locked: true, source: 'anchor' });
+            });
+            if (typeof showGlobalToast === 'function') showGlobalToast('🌟 已恢復 2/15 起週一、三 21:00–22:00 星光計畫線上課');
+          }
+          if (typeof saveState === 'function') saveState();
+          renderFocusUI();
+        };
+
+        window.aiAutoFillFlexibleBlocks = function() {
+          var st = ensureFocusState();
+          var list = st.sched.activeMode === 'master' ? st.sched.masterBlocks : st.sched.currentBlocks;
+          // 保留所有「已鎖定 🔒」的區塊（Au Pair、已鎖定線上課、你手動鎖定的打工或行程）
+          var kept = list.filter(function(b) { return b.locked; });
+
+          // 候選智慧安插任務池（依大腦耗能分類）
+          var candidates = [
+            { catId: 'fc_neuro',  label: '神經科學惡補', dur: 110, pref: 'morning' },
+            { catId: 'fc_master', label: '德國碩士申請', dur: 110, pref: 'morning' },
+            { catId: 'fc_neuro',  label: '神經科學惡補', dur: 110, pref: 'morning' },
+            { catId: 'fc_master', label: '德國碩士申請', dur: 90,  pref: 'morning' },
+            { catId: 'fc_lang',   label: '德語/西語學習', dur: 75, pref: 'afternoon' },
+            { catId: 'fc_lang',   label: '德語/西語學習', dur: 75, pref: 'afternoon' },
+            { catId: 'fc_star',   label: '星光計畫備課', dur: 60, pref: 'evening' },
+            { catId: 'fc_sport',  label: '運動身體重啟', dur: 60, pref: 'afternoon' },
+            { catId: 'fc_sport',  label: '運動身體重啟', dur: 60, pref: 'afternoon' },
+            { catId: 'fc_paper',  label: '追新 Paper/技術', dur: 75, pref: 'morning' },
+            { catId: 'fc_chill',  label: '合法放空充電', dur: 150, pref: 'weekend_pm' }
+          ];
+
+          function hasOverlap(day, sMin, eMin) {
+            return kept.some(function(b) {
+              if (b.day !== day) return false;
+              var bs = timeToMinutes(b.start);
+              var be = timeToMinutes(b.end);
+              return Math.max(sMin, bs) < Math.min(eMin, be);
+            });
+          }
+
+          var slotsByPref = {
+            morning:    [{ d: 1, s: 570 }, { d: 2, s: 570 }, { d: 3, s: 570 }, { d: 4, s: 570 }, { d: 5, s: 570 }, { d: 6, s: 600 }],
+            afternoon:  [{ d: 1, s: 840 }, { d: 2, s: 840 }, { d: 3, s: 840 }, { d: 4, s: 840 }, { d: 5, s: 840 }, { d: 6, s: 840 }],
+            evening:    [{ d: 1, s: 1200 }, { d: 3, s: 1200 }, { d: 2, s: 1215 }, { d: 4, s: 1215 }],
+            weekend_pm: [{ d: 0, s: 810 }, { d: 6, s: 840 }, { d: 5, s: 1215 }]
+          };
+
+          candidates.forEach(function(cand, i) {
+            var trySlots = (slotsByPref[cand.pref] || []).concat(slotsByPref.afternoon, slotsByPref.morning);
+            for (var k = 0; k < trySlots.length; k++) {
+              var sl = trySlots[k];
+              var sM = sl.s;
+              var eM = sM + cand.dur;
+              if (!hasOverlap(sl.d, sM, eM)) {
+                kept.push({
+                  id: 'blk_ai_' + Date.now() + '_' + i,
+                  day: sl.d,
+                  start: minutesToTime(sM),
+                  end: minutesToTime(eM),
+                  catId: cand.catId,
+                  label: cand.label,
+                  locked: false,
+                  source: 'ai'
+                });
+                break;
+              }
+            }
+          });
+
+          if (st.sched.activeMode === 'master') st.sched.masterBlocks = kept;
+          else st.sched.currentBlocks = kept;
+          if (typeof saveState === 'function') saveState();
+          if (typeof showGlobalToast === 'function') showGlobalToast('✨ 已保留所有 🔒 鎖定時段，並自動智慧安插彈性任務！');
+          renderFocusUI();
+        };
+
+        window.addManualScheduleBlock = function(defaultDay, defaultStart) {
+          var st = ensureFocusState();
+          var catNames = st.cats.map(function(c, i) { return (i + 1) + '=' + c.name; }).join('  ');
+          var catChoice = prompt('選擇要新增的任務類別編號：\n' + catNames, '1');
+          var cIdx = (parseInt(catChoice, 10) || 1) - 1;
+          var chosenCat = st.cats[Math.max(0, Math.min(st.cats.length - 1, cIdx))];
+
+          var startInp = prompt('輸入開始時間（24小時制，例如 09:30 或 14:00）：', defaultStart || '09:30');
+          if (!startInp || !/^\d{1,2}:\d{2}$/.test(startInp.trim())) return;
+          var endInp = prompt('輸入結束時間（24小時制，例如 12:30 或 16:00）：', '12:00');
+          if (!endInp || !/^\d{1,2}:\d{2}$/.test(endInp.trim())) return;
+
+          var customLabel = prompt('輸入卡片顯示短標題（留空則用分類名稱）：', chosenCat.name.replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+/, '').slice(0, 10));
+          var list = st.sched.activeMode === 'master' ? st.sched.masterBlocks : st.sched.currentBlocks;
+          list.push({
+            id: 'blk_man_' + Date.now(),
+            day: defaultDay !== undefined ? defaultDay : 1,
+            start: startInp.trim().padStart(5, '0'),
+            end: endInp.trim().padStart(5, '0'),
+            catId: chosenCat.id,
+            label: (customLabel && customLabel.trim()) ? customLabel.trim() : chosenCat.name,
+            locked: true,
+            source: 'manual'
+          });
+          if (typeof saveState === 'function') saveState();
+          renderFocusUI();
+        };
+
+        window.editScheduleBlock = function(blockId) {
+          var st = ensureFocusState();
+          var list = st.sched.activeMode === 'master' ? st.sched.masterBlocks : st.sched.currentBlocks;
+          var blk = list.find(function(b) { return b.id === blockId; });
+          if (!blk) return;
+
+          if (blk.locked) {
+            if (!confirm('此卡片目前為「🔒 鎖定狀態」（' + blk.label + ' ' + blk.start + '-' + blk.end + '）。\n要解除鎖定並編輯時間/刪除嗎？')) return;
+            blk.locked = false;
+          }
+
+          var action = prompt(
+            '編輯「' + blk.label + '」(' + blk.start + ' ~ ' + blk.end + ')：\n' +
+            '• 直接輸入新的「開始-結束時間」（例如 10:00-12:00）\n' +
+            '• 輸入 DEL 刪除此時段卡片',
+            blk.start + '-' + blk.end
+          );
+          if (!action) return;
+          if (action.trim().toUpperCase() === 'DEL') {
+            var filtered = list.filter(function(b) { return b.id !== blockId; });
+            if (st.sched.activeMode === 'master') st.sched.masterBlocks = filtered;
+            else st.sched.currentBlocks = filtered;
+          } else if (/^\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}$/.test(action.trim())) {
+            var pts = action.trim().split('-');
+            blk.start = pts[0].trim().padStart(5, '0');
+            blk.end = pts[1].trim().padStart(5, '0');
+          }
+          if (typeof saveState === 'function') saveState();
+          renderFocusUI();
+        };
+
+        // 拖曳換位邏輯
+        window.onScheduleDragStart = function(evt, blockId) {
+          var st = ensureFocusState();
+          var list = st.sched.activeMode === 'master' ? st.sched.masterBlocks : st.sched.currentBlocks;
+          var blk = list.find(function(b) { return b.id === blockId; });
+          if (!blk || blk.locked) {
+            evt.preventDefault();
+            if (typeof showGlobalToast === 'function') showGlobalToast('🔒 此時段已鎖定，請先點卡片右上角小鎖頭解鎖再拖拉！');
+            return;
+          }
+          draggedBlockId = blockId;
+          evt.dataTransfer.effectAllowed = 'move';
+        };
+
+        window.onScheduleDropOnDay = function(evt, targetDayIdx) {
+          evt.preventDefault();
+          if (!draggedBlockId) return;
+          var st = ensureFocusState();
+          var list = st.sched.activeMode === 'master' ? st.sched.masterBlocks : st.sched.currentBlocks;
+          var blk = list.find(function(b) { return b.id === draggedBlockId; });
+          draggedBlockId = null;
+          if (!blk || blk.locked) return;
+
+          // 計算放開滑鼠位置的垂直高度對應時間（以 30 分鐘為對齊刻度）
+          var rect = evt.currentTarget.getBoundingClientRect();
+          var offsetY = Math.max(0, evt.clientY - rect.top);
+          var rawMinutes = START_HOUR * 60 + (offsetY / PX_PER_HOUR) * 60;
+          var snappedStart = Math.round(rawMinutes / 30) * 30;
+          var duration = Math.max(30, timeToMinutes(blk.end) - timeToMinutes(blk.start));
+          var snappedEnd = Math.min(END_HOUR * 60, snappedStart + duration);
+
+          blk.day = targetDayIdx;
+          blk.start = minutesToTime(snappedStart);
+          blk.end = minutesToTime(snappedEnd);
+          blk.source = 'manual';
+
+          if (typeof saveState === 'function') saveState();
+          if (typeof showGlobalToast === 'function') showGlobalToast('📌 已移動至 ' + blk.start + ' ~ ' + blk.end);
+          renderFocusUI();
+        };
+
+        // 固定錨點一鍵打卡（在右軌塗色留下遵守痕跡）
+        window.checkInScheduleBlockActual = function(blockId, dateStr, evt) {
+          if (evt) evt.stopPropagation();
+          var st = ensureFocusState();
+          var list = st.sched.activeMode === 'master' ? st.sched.masterBlocks : st.sched.currentBlocks;
+          var blk = list.find(function(b) { return b.id === blockId; });
+          if (!blk) return;
+
+          var mins = Math.max(15, timeToMinutes(blk.end) - timeToMinutes(blk.start));
+          st.logs.unshift({
+            id: 'fl_chk_' + Date.now(),
+            date: dateStr,
+            time: blk.start,
+            endTime: blk.end,
+            catId: blk.catId,
+            minutes: mins,
+            note: '✅ 遵守計畫打卡：' + blk.label
+          });
+          if (typeof saveState === 'function') saveState();
+          if (typeof showGlobalToast === 'function') showGlobalToast('✅ 已在右軌塗色標記「' + blk.label + '」遵守完成！');
+          renderFocusUI();
+        };
+
+        // 點擊計畫卡片直接帶入下方番茄鐘
+        window.loadBlockIntoFocusTimer = function(catId, label) {
+          var sel = document.getElementById('focus-active-cat');
+          var noteInp = document.getElementById('focus-session-note');
+          if (sel) sel.value = catId;
+          if (noteInp) {
+            noteInp.value = label;
+            noteInp.focus();
+          }
+          if (typeof showGlobalToast === 'function') showGlobalToast('🍅 已將「' + label + '」帶入番茄鐘，按下開始即可計時！');
+        };
+
+        // 保存本週雙軌快照至歷史紀錄
+        window.archiveCurrentWeekSnapshot = function() {
+          var st = ensureFocusState();
+          var todayInfo = getZonedNowInfo();
+          var weekDates = getCurrentWeekDateMap(todayInfo);
+          var weekStart = weekDates[1];
+          var weekEnd = weekDates[0];
+
+          var weekDateSet = Object.values(weekDates);
+          var weekLogs = st.logs.filter(function(l) { return weekDateSet.indexOf(l.date) !== -1; });
+          var totalMins = weekLogs.reduce(function(acc, l) { return acc + (Number(l.minutes) || 0); }, 0);
+
+          st.sched.archives.unshift({
+            id: 'arch_' + Date.now(),
+            range: weekStart + ' ~ ' + weekEnd,
+            totalMinutes: totalMins,
+            planCount: st.sched.currentBlocks.length,
+            actualCount: weekLogs.length,
+            blocks: JSON.parse(JSON.stringify(st.sched.currentBlocks)),
+            logs: JSON.parse(JSON.stringify(weekLogs))
+          });
+          if (st.sched.archives.length > 12) st.sched.archives.length = 12;
+          if (typeof saveState === 'function') saveState();
+          if (typeof showGlobalToast === 'function') showGlobalToast('📸 已封存本週「計畫 vs. 實際塗色」遵守快照！');
+          renderFocusUI();
+        };
+
+        window.toggleArchiveModal = function() {
+          isArchiveModalOpen = !isArchiveModalOpen;
+          renderFocusUI();
+        };
+
+        // --- 番茄鐘控制邏輯（精準記錄按下時間 startTime -> endTime 塗色） ---
         window.setFocusPresetMinutes = function(mins) {
           if (isRunning) {
             if (!confirm('計時器正在進行中，確定要重置為 ' + mins + ' 分鐘嗎？')) return;
             clearInterval(timerInterval);
             isRunning = false;
+            sessionStartTimeStr = null;
           }
           selectedDurationMin = mins;
           totalSeconds = mins * 60;
@@ -309,6 +733,10 @@
             document.title = '⏸️ 暫停中 - ' + formatMMSS(remainingSeconds);
             renderFocusUI();
             return;
+          }
+          // 記錄按下開始計時的當地精確時刻（例如 14:32）
+          if (!sessionStartTimeStr) {
+            sessionStartTimeStr = getZonedNowInfo().timeStr;
           }
           isRunning = true;
           renderFocusUI();
@@ -336,7 +764,7 @@
         window.finishEarlyAndLogFocus = function() {
           var elapsedSec = totalSeconds - remainingSeconds;
           var elapsedMin = Math.max(1, Math.round(elapsedSec / 60));
-          if (elapsedSec < 30 && !confirm('目前專注不到 1 分鐘，確定要記錄為 1 分鐘並結束嗎？')) return;
+          if (elapsedSec < 30 && !confirm('目前專注不到 1 分鐘，確定要記錄為 1 分鐘並塗色嗎？')) return;
           clearInterval(timerInterval);
           isRunning = false;
           document.title = '個人生活必備 & 雙幣儲蓄目標進度追蹤';
@@ -350,23 +778,26 @@
           var catId = catSel ? catSel.value : st.cats[0].id;
           var noteVal = noteInp ? noteInp.value.trim() : '';
 
-          var todayStr = (typeof getLocalTodayStr === 'function') ? getLocalTodayStr(0) : new Date().toISOString().slice(0, 10);
-          var nowTime = new Date().toTimeString().slice(0, 5);
+          var nowInfo = getZonedNowInfo();
+          var startT = sessionStartTimeStr || minutesToTime(timeToMinutes(nowInfo.timeStr) - minutesToRecord);
+          var endT = minutesToTime(timeToMinutes(startT) + minutesToRecord);
 
           st.logs.unshift({
             id: 'fl_' + Date.now(),
-            date: todayStr,
-            time: nowTime,
+            date: nowInfo.dateStr,
+            time: startT,
+            endTime: endT,
             catId: catId,
             minutes: minutesToRecord,
             note: noteVal || '完成一次專注推進'
           });
 
+          sessionStartTimeStr = null;
           if (noteInp) noteInp.value = '';
           remainingSeconds = totalSeconds;
           if (typeof saveState === 'function') saveState();
           if (typeof showGlobalToast === 'function') {
-            showGlobalToast('🎉 太棒了！已記錄 ' + minutesToRecord + ' 分鐘專注推進');
+            showGlobalToast('🎨 已自動在今天時間軸 ' + startT + '~' + endT + ' 塗色記錄！');
           }
           renderFocusUI();
         };
@@ -375,25 +806,29 @@
           var st = ensureFocusState();
           var catSel = document.getElementById('focus-active-cat');
           var noteInp = document.getElementById('focus-session-note');
-          var minStr = prompt('補登專注分鐘數（例如：30、45、60）：', '30');
+          var nowInfo = getZonedNowInfo();
+          var startInp = prompt('輸入實際開始時間（例如 14:32）：', nowInfo.timeStr);
+          if (!startInp || !/^\d{1,2}:\d{2}$/.test(startInp.trim())) return;
+          var minStr = prompt('輸入專注分鐘數（例如：25、45、60）：', '25');
           var mins = parseInt(minStr, 10);
           if (!mins || mins <= 0) return;
 
-          var noteVal = (noteInp && noteInp.value.trim()) ? noteInp.value.trim() : (prompt('簡短記錄這段時間推進了什麼（選填）：', '') || '補登專注進度');
-          var todayStr = (typeof getLocalTodayStr === 'function') ? getLocalTodayStr(0) : new Date().toISOString().slice(0, 10);
-          var nowTime = new Date().toTimeString().slice(0, 5);
+          var startT = startInp.trim().padStart(5, '0');
+          var endT = minutesToTime(timeToMinutes(startT) + mins);
+          var noteVal = (noteInp && noteInp.value.trim()) ? noteInp.value.trim() : (prompt('簡短記錄推進內容（選填）：', '') || '補登專注進度');
 
           st.logs.unshift({
             id: 'fl_' + Date.now(),
-            date: todayStr,
-            time: nowTime,
+            date: nowInfo.dateStr,
+            time: startT,
+            endTime: endT,
             catId: catSel ? catSel.value : st.cats[0].id,
             minutes: mins,
             note: noteVal
           });
           if (noteInp) noteInp.value = '';
           if (typeof saveState === 'function') saveState();
-          if (typeof showGlobalToast === 'function') showGlobalToast('✅ 已補登 ' + mins + ' 分鐘推進紀錄');
+          if (typeof showGlobalToast === 'function') showGlobalToast('🎨 已補登並塗色 ' + startT + '~' + endT);
           renderFocusUI();
         };
 
@@ -404,8 +839,7 @@
           renderFocusUI();
         };
 
-       var isFocusCatManagerOpen = false;
-
+        // --- 分類管理 API ---
         window.toggleFocusCatManager = function() {
           isFocusCatManagerOpen = !isFocusCatManagerOpen;
           renderFocusUI();
@@ -416,11 +850,7 @@
           if (!name || !name.trim()) return;
           var palette = ['#d97706', '#7c3aed', '#0284c7', '#059669', '#db2777', '#ea580c', '#4f46e5', '#0d9488'];
           var st = ensureFocusState();
-          var newCat = {
-            id: 'fc_' + Date.now(),
-            name: name.trim(),
-            color: palette[st.cats.length % palette.length]
-          };
+          var newCat = { id: 'fc_' + Date.now(), name: name.trim(), color: palette[st.cats.length % palette.length], energy: 'mid' };
           st.cats.push(newCat);
           if (typeof saveState === 'function') saveState();
           renderFocusUI();
@@ -436,7 +866,6 @@
           if (!newName || !newName.trim() || newName.trim() === target.name) return;
           target.name = newName.trim();
           if (typeof saveState === 'function') saveState();
-          if (typeof showGlobalToast === 'function') showGlobalToast('✏️ 分類已改名為：「' + target.name + '」');
           renderFocusUI();
         };
 
@@ -452,18 +881,12 @@
 
         window.deleteFocusCategory = function(catId) {
           var st = ensureFocusState();
-          if (st.cats.length <= 1) {
-            alert('至少需保留一個專注任務分類！');
-            return;
-          }
+          if (st.cats.length <= 1) return;
           var target = st.cats.find(function(c) { return c.id === catId; });
-          if (!target) return;
-          if (!confirm('確定要刪除「' + target.name + '」分類嗎？\n（放心，該分類已累積的專注分鐘數與日誌會保留為「未分類任務」）')) return;
-
+          if (!target || !confirm('確定要刪除「' + target.name + '」分類嗎？')) return;
           appState.focusCategories = st.cats.filter(function(c) { return c.id !== catId; });
           if (activeFilterCatId === catId) activeFilterCatId = 'ALL';
           if (typeof saveState === 'function') saveState();
-          if (typeof showGlobalToast === 'function') showGlobalToast('🗑️ 已刪除分類：「' + target.name + '」');
           renderFocusUI();
         };
 
@@ -472,39 +895,39 @@
           renderFocusUI();
         };
 
+        // --- 主畫面渲染 ---
         function renderFocusUI() {
           var root = document.getElementById('content-guide');
           if (!root) return;
           var st = ensureFocusState();
           var prevSelectedCat = (document.getElementById('focus-active-cat') || {}).value || st.cats[0].id;
-          if (!st.cats.some(function(c) { return c.id === prevSelectedCat; })) {
-            prevSelectedCat = st.cats[0].id;
-          }
+          if (!st.cats.some(function(c) { return c.id === prevSelectedCat; })) prevSelectedCat = st.cats[0].id;
           var prevDraftNote = (document.getElementById('focus-session-note') || {}).value || '';
 
-          var todayStr = (typeof getLocalTodayStr === 'function') ? getLocalTodayStr(0) : new Date().toISOString().slice(0, 10);
-          var todayMins = 0;
-          var allTimeMins = 0;
+          var nowInfo = getZonedNowInfo();
+          var weekDateMap = getCurrentWeekDateMap(nowInfo);
+          var catMap = {};
+          st.cats.forEach(function(c) { catMap[c.id] = c; });
+
+          var todayMins = 0, allTimeMins = 0;
           var catTotals = {};
           st.cats.forEach(function(c) { catTotals[c.id] = 0; });
-
           st.logs.forEach(function(l) {
             var m = Number(l.minutes) || 0;
             allTimeMins += m;
-            if (l.date === todayStr) todayMins += m;
-            if (catTotals[l.catId] !== undefined) catTotals[l.catId] += m;
-            else catTotals[l.catId] = m;
+            if (l.date === nowInfo.dateStr) todayMins += m;
+            catTotals[l.catId] = (catTotals[l.catId] || 0) + m;
           });
 
           var progressPct = Math.min(100, Math.round(((totalSeconds - remainingSeconds) / totalSeconds) * 100));
 
           // 1. 頂部番茄鐘專注啟動器
           var timerCardHtml =
-            '<div class="bg-gradient-to-br from-stone-900 via-stone-800 to-amber-950 text-white rounded-2xl p-5 sm:p-6 shadow-md space-y-4">' +
+            '<div class="bg-gradient-to-br from-stone-900 via-stone-800 to-amber-950 text-white rounded-2xl p-5 shadow-md space-y-4">' +
               '<div class="flex flex-wrap items-center justify-between gap-2">' +
                 '<div>' +
-                  '<span class="text-[11px] font-bold uppercase tracking-wider text-amber-300">🍅 ADHD 友善單一任務推進器（與時程日曆完全獨立）</span>' +
-                  '<h2 class="text-base sm:text-lg font-extrabold mt-0.5">現在先不用管全部，只要穩穩推進眼前這一小塊</h2>' +
+                  '<span class="text-[11px] font-bold uppercase tracking-wider text-amber-300">🍅 番茄鐘專注推進器（計時完成自動在下方週課表右軌塗色）</span>' +
+                  '<h2 class="text-base sm:text-lg font-extrabold mt-0.5">點擊週課表任一任務可直接帶入，按開始即刻留痕跡</h2>' +
                 '</div>' +
                 '<div class="flex items-center gap-1.5 text-xs">' +
                   [15, 25, 45].map(function(m) {
@@ -516,8 +939,9 @@
               '</div>' +
 
               '<div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center bg-black/25 rounded-2xl p-4 border border-white/10">' +
-                '<div class="md:col-span-4 text-center space-y-2">' +
+                '<div class="md:col-span-4 text-center space-y-1.5">' +
                   '<div id="focus-clock-display" class="font-mono text-4xl sm:text-5xl font-black tracking-tight text-amber-300">' + formatMMSS(remainingSeconds) + '</div>' +
+                  (sessionStartTimeStr ? '<div class="text-[11px] font-mono text-emerald-300">🟢 本輪起算時刻：' + sessionStartTimeStr + '</div>' : '<div class="text-[11px] text-stone-400">當地時間：' + nowInfo.timeStr + '</div>') +
                   '<div class="w-full h-2 bg-stone-700 rounded-full overflow-hidden">' +
                     '<div id="focus-clock-bar" class="h-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-300" style="width:' + progressPct + '%"></div>' +
                   '</div>' +
@@ -530,43 +954,209 @@
                         return '<option value="' + c.id + '" ' + (c.id === prevSelectedCat ? 'selected' : '') + '>' + c.name + '</option>';
                       }).join('') +
                     '</select>' +
-                    '<button type="button" onclick="addCustomFocusCategory()" class="px-2.5 py-2 rounded-xl bg-stone-700 hover:bg-stone-600 text-stone-200 font-bold shrink-0 cursor-pointer" title="新增任務分類">＋ 分類</button>' +
+                    '<button type="button" onclick="addCustomFocusCategory()" class="px-2.5 py-2 rounded-xl bg-stone-700 hover:bg-stone-600 text-stone-200 font-bold shrink-0 cursor-pointer">＋ 分類</button>' +
                   '</div>' +
-                  '<input type="text" id="focus-session-note" value="' + prevDraftNote.replace(/"/g, '&quot;') + '" placeholder="寫下這輪要推進的微目標（例如：整理德國碩士動機信第一段 / 複習神經傳導物質）..." class="w-full px-3 py-2 rounded-xl bg-stone-800/90 border border-stone-600 text-white placeholder-stone-400 focus:outline-none focus:border-amber-400">' +
+                  '<input type="text" id="focus-session-note" value="' + prevDraftNote.replace(/"/g, '&quot;') + '" placeholder="這輪要推進的微目標（例如：讀完神經科學第2章 / 寫動機信）..." class="w-full px-3 py-2 rounded-xl bg-stone-800/90 border border-stone-600 text-white placeholder-stone-400 focus:outline-none focus:border-amber-400">' +
                   '<div class="flex flex-wrap items-center gap-2 pt-0.5">' +
                     '<button type="button" onclick="toggleFocusTimer()" class="flex-1 sm:flex-none px-5 py-2 rounded-xl font-extrabold text-xs cursor-pointer shadow-md ' +
                       (isRunning ? 'bg-amber-500 hover:bg-amber-400 text-stone-950' : 'bg-emerald-500 hover:bg-emerald-400 text-stone-950') + '">' +
                       (isRunning ? '⏸️ 暫停計時' : '▶️ 開始專注計時') +
                     '</button>' +
-                    (remainingSeconds < totalSeconds ? '<button type="button" onclick="finishEarlyAndLogFocus()" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs cursor-pointer">✅ 提前結算並紀錄</button>' : '') +
-                    '<button type="button" onclick="addManualFocusLog()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-stone-200 font-semibold text-xs cursor-pointer ml-auto">📝 補登已做時間</button>' +
+                    (remainingSeconds < totalSeconds ? '<button type="button" onclick="finishEarlyAndLogFocus()" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs cursor-pointer">✅ 提前結算並塗色</button>' : '') +
+                    '<button type="button" onclick="addManualFocusLog()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-stone-200 font-semibold text-xs cursor-pointer ml-auto">📝 補登塗色</button>' +
                   '</div>' +
                 '</div>' +
               '</div>' +
             '</div>';
 
-          // 分類管理行內展開區（支援改名、上下排序、刪除）
+          // 2. 雙軌週節奏時間軸（左計畫 Plan / 右實際塗色 Actual + 跟著時間走的紅線）
+          var activeBlocks = st.sched.activeMode === 'master' ? st.sched.masterBlocks : st.sched.currentBlocks;
+          var totalGridHeight = (END_HOUR - START_HOUR) * PX_PER_HOUR;
+          var nowMins = nowInfo.hour * 60 + nowInfo.minute;
+          var showNowLine = nowMins >= START_HOUR * 60 && nowMins <= END_HOUR * 60;
+          var nowLineTopPx = ((nowMins - START_HOUR * 60) / 60) * PX_PER_HOUR;
+
+          // 左側時間刻度欄
+          var hourLabelsHtml = '';
+          for (var h = START_HOUR; h <= END_HOUR; h++) {
+            var topPos = (h - START_HOUR) * PX_PER_HOUR;
+            hourLabelsHtml += '<div style="top:' + topPos + 'px" class="absolute right-1.5 -translate-y-2 font-mono text-[10px] text-stone-400">' + String(h).padStart(2, '0') + ':00</div>';
+          }
+
+          // 7 天雙軌欄位
+          var dayColumnsHtml = DAYS_META.map(function(dm) {
+            var colDate = weekDateMap[dm.idx];
+            var isToday = colDate === nowInfo.dateStr;
+            var dayPlans = activeBlocks.filter(function(b) { return b.day === dm.idx; });
+            var dayActuals = st.logs.filter(function(l) { return l.date === colDate; });
+
+            // 橫向小時輔助格線
+            var gridLines = '';
+            for (var hr = START_HOUR; hr < END_HOUR; hr++) {
+              gridLines += '<div style="top:' + ((hr - START_HOUR) * PX_PER_HOUR) + 'px; height:' + PX_PER_HOUR + 'px" class="absolute inset-x-0 border-b border-stone-100 pointer-events-none"></div>';
+            }
+
+            // 左半軌：計畫區塊 (Plan)
+            var planCardsHtml = dayPlans.map(function(blk) {
+              var sM = Math.max(START_HOUR * 60, timeToMinutes(blk.start));
+              var eM = Math.min(END_HOUR * 60, timeToMinutes(blk.end));
+              var topPx = ((sM - START_HOUR * 60) / 60) * PX_PER_HOUR;
+              var heightPx = Math.max(22, ((eM - sM) / 60) * PX_PER_HOUR);
+              var cat = catMap[blk.catId] || { color: '#78716c', name: blk.label };
+              var isCheckedIn = dayActuals.some(function(a) { return a.catId === blk.catId && Math.abs(timeToMinutes(a.time) - sM) <= 35; });
+
+              return '<div draggable="' + (!blk.locked) + '" ondragstart="onScheduleDragStart(event, \'' + blk.id + '\')" ' +
+                'style="top:' + topPx + 'px; height:' + heightPx + 'px; border-color:' + cat.color + '; background-color:' + cat.color + '18;" ' +
+                'class="absolute left-0.5 w-[48%] rounded-lg border border-dashed p-1 overflow-hidden flex flex-col justify-between text-[10px] leading-tight select-none group ' +
+                (blk.locked ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing') + '">' +
+                '<div class="flex items-start justify-between gap-0.5">' +
+                  '<span onclick="loadBlockIntoFocusTimer(\'' + blk.catId + '\', \'' + blk.label.replace(/'/g, "\\'") + '\')" class="font-bold text-stone-800 truncate hover:underline" title="點擊帶入番茄鐘">' + blk.label + '</span>' +
+                  '<button type="button" onclick="toggleBlockLock(\'' + blk.id + '\', event)" class="text-[10px] opacity-75 hover:opacity-100 shrink-0 !min-h-0" title="' + (blk.locked ? '點擊解鎖以拖拉或修改' : '點擊鎖定') + '">' + (blk.locked ? '🔒' : '🔓') + '</button>' +
+                '</div>' +
+                '<div class="flex items-center justify-between gap-0.5 mt-auto">' +
+                  '<span onclick="editScheduleBlock(\'' + blk.id + '\')" class="font-mono text-[9px] text-stone-500 hover:text-stone-900 truncate">' + blk.start + '</span>' +
+                  (!isCheckedIn
+                    ? '<button type="button" onclick="checkInScheduleBlockActual(\'' + blk.id + '\', \'' + colDate + '\', event)" class="px-1 rounded bg-white/90 hover:bg-emerald-600 hover:text-white text-emerald-800 border border-emerald-300 font-bold text-[9px] !min-h-0" title="一鍵在右軌塗色打卡">✓</button>'
+                    : '<span class="text-[9px] font-bold text-emerald-700">✅</span>') +
+                '</div>' +
+              '</div>';
+            }).join('');
+
+            // 右半軌：實際遵守塗色痕跡 (Actual)
+            var actualCardsHtml = dayActuals.map(function(act) {
+              var sM = Math.max(START_HOUR * 60, timeToMinutes(act.time || '09:00'));
+              var eM = act.endTime ? Math.min(END_HOUR * 60, timeToMinutes(act.endTime)) : Math.min(END_HOUR * 60, sM + (Number(act.minutes) || 25));
+              var topPx = ((sM - START_HOUR * 60) / 60) * PX_PER_HOUR;
+              var heightPx = Math.max(18, ((eM - sM) / 60) * PX_PER_HOUR);
+              var cat = catMap[act.catId] || { color: '#059669', name: '已完成' };
+
+              return '<div style="top:' + topPx + 'px; height:' + heightPx + 'px; background-color:' + cat.color + ';" ' +
+                'title="✅ 實際完成：' + act.time + '~' + (act.endTime || '') + ' (' + act.minutes + '分) - ' + (act.note || '').replace(/"/g, '&quot;') + '" ' +
+                'class="absolute right-0.5 w-[47%] rounded-lg p-1 text-white shadow-xs overflow-hidden flex flex-col justify-between text-[9px] leading-tight">' +
+                '<span class="font-extrabold truncate">' + (act.note || cat.name) + '</span>' +
+                '<span class="font-mono opacity-90 text-[8px]">' + act.time + ' (+' + act.minutes + 'm)</span>' +
+              '</div>';
+            }).join('');
+
+            // 今日即時移動紅線
+            var todayRedLineHtml = (isToday && showNowLine)
+              ? '<div id="live-now-time-line" style="top:' + nowLineTopPx + 'px" class="absolute inset-x-0 z-20 pointer-events-none flex items-center">' +
+                  '<span class="w-2 h-2 rounded-full bg-rose-600 -ml-1 shadow"></span>' +
+                  '<div class="flex-1 h-[2px] bg-rose-600 shadow-xs"></div>' +
+                  '<span class="px-1 rounded bg-rose-600 text-white font-mono text-[9px] font-bold">' + nowInfo.timeStr + '</span>' +
+                '</div>'
+              : '';
+
+            return '<div class="min-w-[125px] flex-1 border-r border-stone-200 last:border-r-0 flex flex-col ' + (isToday ? 'bg-amber-50/30' : 'bg-white') + '">' +
+              '<!-- 星期標頭 -->' +
+              '<div class="p-2 text-center border-b border-stone-200 ' + (isToday ? 'bg-amber-100/80 text-amber-950' : 'bg-stone-50 text-stone-700') + '">' +
+                '<div class="text-xs font-extrabold flex items-center justify-center gap-1">' +
+                  '<span>' + dm.short + '</span>' +
+                  '<span class="font-mono text-[10px] opacity-75">' + colDate.slice(5) + '</span>' +
+                  (isToday ? '<span class="px-1 py-0.2 rounded bg-rose-600 text-white text-[9px]">TODAY</span>' : '') +
+                '</div>' +
+                '<div class="grid grid-cols-2 text-[9px] text-stone-400 mt-1 pt-0.5 border-t border-stone-200/60">' +
+                  '<span>左:計畫</span><span class="text-emerald-700 font-bold">右:實際塗色</span>' +
+                '</div>' +
+              '</div>' +
+              '<!-- 雙軌畫布（支援拖曳放開） -->' +
+              '<div ondragover="event.preventDefault()" ondrop="onScheduleDropOnDay(event, ' + dm.idx + ')" ondblclick="addManualScheduleBlock(' + dm.idx + ')" style="height:' + totalGridHeight + 'px" class="relative w-full">' +
+                gridLines +
+                '<div class="absolute inset-y-0 left-1/2 w-px bg-stone-200/70 pointer-events-none"></div>' +
+                planCardsHtml +
+                actualCardsHtml +
+                todayRedLineHtml +
+              '</div>' +
+            '</div>';
+          }).join('');
+
+          var isMasterMode = st.sched.activeMode === 'master';
+          var hasWinterBreak = !activeBlocks.some(function(b) { return b.catId === 'fc_star' && b.start === '21:00'; });
+
+          var weeklyTimelineHtml =
+            '<div class="bg-white rounded-2xl p-4 sm:p-5 border border-stone-200 shadow-sm space-y-3.5">' +
+              '<div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-stone-100">' +
+                '<div>' +
+                  '<h3 class="text-sm font-extrabold text-stone-900 flex items-center gap-1.5"><span>🗓️</span> 雙軌週節奏時間軸（左計畫 vs. 右實際塗色痕跡）</h3>' +
+                  '<p class="text-[11px] text-stone-500 mt-0.5">點卡片小鎖頭 🔒 可解鎖拖拉換位；雙擊空白處可手動排入新打工/事件；紅線隨當地時間即時移動。</p>' +
+                '</div>' +
+                '<!-- 雙日程模式切換開關 -->' +
+                '<div class="flex flex-wrap items-center gap-1.5 text-xs">' +
+                  '<div class="flex bg-stone-100 p-0.5 rounded-xl border border-stone-200">' +
+                    '<button type="button" onclick="switchScheduleMode(\'current\')" class="px-2.5 py-1 rounded-lg font-bold cursor-pointer !min-h-0 ' + (!isMasterMode ? 'bg-amber-800 text-white shadow-2xs' : 'text-stone-600 hover:text-stone-900') + '">🔄 本週臨時微調</button>' +
+                    '<button type="button" onclick="switchScheduleMode(\'master\')" class="px-2.5 py-1 rounded-lg font-bold cursor-pointer !min-h-0 ' + (isMasterMode ? 'bg-stone-900 text-amber-300 shadow-2xs' : 'text-stone-600 hover:text-stone-900') + '">📌 常態固定週</button>' +
+                  '</div>' +
+                '</div>' +
+              '</div>' +
+
+              '<!-- 智慧排程工具列 -->' +
+              '<div class="flex flex-wrap items-center justify-between gap-2 bg-stone-50 p-2.5 rounded-xl border border-stone-200/80 text-[11px]">' +
+                '<div class="flex flex-wrap items-center gap-1.5">' +
+                  '<button type="button" onclick="aiAutoFillFlexibleBlocks()" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 font-extrabold cursor-pointer !min-h-0">✨ AI 智慧填縫（避開🔒）</button>' +
+                  '<button type="button" onclick="addManualScheduleBlock(1, \'09:30\')" class="px-2.5 py-1 rounded-lg bg-white hover:bg-stone-100 text-stone-800 border border-stone-300 font-bold cursor-pointer !min-h-0">＋ 手動排入打工/事件</button>' +
+                  '<button type="button" onclick="toggleWinterTeachingBreak()" class="px-2.5 py-1 rounded-lg border font-bold cursor-pointer !min-h-0 ' + (hasWinterBreak ? 'bg-sky-600 text-white border-sky-600' : 'bg-sky-50 text-sky-900 border-sky-200') + '">' +
+                    (hasWinterBreak ? '❄️ 目前：1/20–2/15 停課空檔中（點此恢復上課）' : '❄️ 切換 1/20–2/15 停課空檔') +
+                  '</button>' +
+                '</div>' +
+                '<div class="flex flex-wrap items-center gap-1.5">' +
+                  (!isMasterMode
+                    ? '<button type="button" onclick="copyMasterToCurrentWeek()" class="px-2 py-1 rounded-lg bg-white hover:bg-stone-100 text-stone-700 border border-stone-300 font-semibold cursor-pointer !min-h-0" title="從常態固定週重設本週">↺ 還原常態週</button>' +
+                      '<button type="button" onclick="saveCurrentToMasterWeek()" class="px-2 py-1 rounded-lg bg-white hover:bg-stone-100 text-stone-700 border border-stone-300 font-semibold cursor-pointer !min-h-0" title="把目前排程存為常態週模板">💾 設為常態週</button>'
+                    : '') +
+                  '<button type="button" onclick="archiveCurrentWeekSnapshot()" class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold cursor-pointer !min-h-0">📸 封存本週遵守紀錄</button>' +
+                  '<button type="button" onclick="toggleArchiveModal()" class="px-2 py-1 rounded-lg bg-stone-200 hover:bg-stone-300 text-stone-800 font-bold cursor-pointer !min-h-0">📚 歷史快照 (' + st.sched.archives.length + ')</button>' +
+                '</div>' +
+              '</div>' +
+
+              '<!-- 歷史週次快照展開面板 -->' +
+              (isArchiveModalOpen
+                ? '<div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2 text-xs">' +
+                    '<div class="flex items-center justify-between"><span class="font-extrabold text-emerald-950">📚 歷週「計畫 vs. 實際遵守」封存紀錄（保留近 12 週）</span><button type="button" onclick="toggleArchiveModal()" class="text-stone-500 font-bold cursor-pointer !min-h-0">✕ 關閉</button></div>' +
+                    (st.sched.archives.length === 0
+                      ? '<p class="text-stone-500 text-[11px]">尚無封存週次，每週日晚上按「📸 封存本週遵守紀錄」即可留下歷史拼圖！</p>'
+                      : '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">' +
+                          st.sched.archives.map(function(ar) {
+                            var rate = ar.planCount > 0 ? Math.min(100, Math.round((ar.actualCount / ar.planCount) * 100)) : 100;
+                            return '<div class="p-2.5 rounded-lg bg-white border border-emerald-200 space-y-1">' +
+                              '<div class="font-mono font-bold text-[11px] text-stone-800">' + ar.range + '</div>' +
+                              '<div class="flex items-center justify-between text-[11px]"><span class="text-emerald-700 font-extrabold">達成 ' + ar.actualCount + ' 區塊 (' + rate + '%)</span><span class="font-mono text-stone-500">' + formatHoursMins(ar.totalMinutes) + '</span></div>' +
+                            '</div>';
+                          }).join('') +
+                        '</div>') +
+                  '</div>'
+                : '') +
+
+              '<!-- 橫向可捲動 7 天雙軌時間軸主體 -->' +
+              '<div class="overflow-x-auto border border-stone-200 rounded-xl">' +
+                '<div class="flex min-w-[920px]">' +
+                  '<div style="height:' + (totalGridHeight + 52) + 'px" class="w-12 shrink-0 bg-stone-50 border-r border-stone-200 relative">' +
+                    '<div class="h-[52px] border-b border-stone-200 flex items-center justify-center text-[10px] font-bold text-stone-400">時間</div>' +
+                    '<div style="height:' + totalGridHeight + 'px" class="relative">' + hourLabelsHtml + '</div>' +
+                  '</div>' +
+                  dayColumnsHtml +
+                '</div>' +
+              '</div>' +
+            '</div>';
+
+          // 3. YPT 風格：各項目累積時數統計板（含管理分類）
           var catManagerHtml = isFocusCatManagerOpen
             ? '<div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2.5 text-xs">' +
                 '<div class="flex items-center justify-between">' +
-                  '<span class="font-extrabold text-amber-950">🏷️ 調整分類順序、改名或刪除（同步套用至上方選單）</span>' +
+                  '<span class="font-extrabold text-amber-950">🏷️ 調整分類順序、改名或刪除</span>' +
                   '<div class="flex items-center gap-1.5">' +
-                    '<button type="button" onclick="addCustomFocusCategory()" class="px-2.5 py-1 rounded-lg bg-amber-800 hover:bg-amber-900 text-white font-bold text-[11px] cursor-pointer !min-h-0">＋ 新增分類</button>' +
-                    '<button type="button" onclick="toggleFocusCatManager()" class="px-2.5 py-1 rounded-lg bg-stone-200 hover:bg-stone-300 text-stone-700 font-bold text-[11px] cursor-pointer !min-h-0">完成</button>' +
+                    '<button type="button" onclick="addCustomFocusCategory()" class="px-2.5 py-1 rounded-lg bg-amber-800 text-white font-bold text-[11px] cursor-pointer !min-h-0">＋ 新增分類</button>' +
+                    '<button type="button" onclick="toggleFocusCatManager()" class="px-2.5 py-1 rounded-lg bg-stone-200 text-stone-700 font-bold text-[11px] cursor-pointer !min-h-0">完成</button>' +
                   '</div>' +
                 '</div>' +
-                '<div class="space-y-1.5 max-h-64 overflow-y-auto pr-1">' +
+                '<div class="space-y-1.5 max-h-60 overflow-y-auto pr-1">' +
                   st.cats.map(function(c, idx) {
                     return '<div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white border border-stone-200">' +
-                      '<div class="flex items-center gap-2 min-w-0 flex-1">' +
-                        '<span class="w-3 h-3 rounded-full shrink-0" style="background-color:' + c.color + '"></span>' +
-                        '<span class="font-bold text-stone-800 truncate">' + c.name + '</span>' +
-                      '</div>' +
+                      '<div class="flex items-center gap-2 min-w-0 flex-1"><span class="w-3 h-3 rounded-full shrink-0" style="background-color:' + c.color + '"></span><span class="font-bold text-stone-800 truncate">' + c.name + '</span></div>' +
                       '<div class="flex items-center gap-1 shrink-0">' +
-                        '<button type="button" onclick="renameFocusCategory(\'' + c.id + '\')" class="px-2 py-0.5 rounded bg-stone-100 hover:bg-amber-100 text-stone-700 hover:text-amber-900 font-semibold text-[11px] cursor-pointer !min-h-0">✏️ 改名</button>' +
-                        '<button type="button" onclick="moveFocusCategory(' + idx + ', -1)" ' + (idx === 0 ? 'disabled' : '') + ' class="px-1.5 py-0.5 rounded bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-xs disabled:opacity-25 cursor-pointer !min-h-0" title="上移">▲</button>' +
-                        '<button type="button" onclick="moveFocusCategory(' + idx + ', 1)" ' + (idx === st.cats.length - 1 ? 'disabled' : '') + ' class="px-1.5 py-0.5 rounded bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-xs disabled:opacity-25 cursor-pointer !min-h-0" title="下移">▼</button>' +
-                        '<button type="button" onclick="deleteFocusCategory(\'' + c.id + '\')" class="px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold text-[11px] cursor-pointer ml-0.5 !min-h-0">🗑️ 刪除</button>' +
+                        '<button type="button" onclick="renameFocusCategory(\'' + c.id + '\')" class="px-2 py-0.5 rounded bg-stone-100 hover:bg-amber-100 text-stone-700 font-semibold text-[11px] cursor-pointer !min-h-0">✏️ 改名</button>' +
+                        '<button type="button" onclick="moveFocusCategory(' + idx + ', -1)" ' + (idx === 0 ? 'disabled' : '') + ' class="px-1.5 py-0.5 rounded bg-stone-100 text-stone-700 font-bold text-xs disabled:opacity-25 cursor-pointer !min-h-0">▲</button>' +
+                        '<button type="button" onclick="moveFocusCategory(' + idx + ', 1)" ' + (idx === st.cats.length - 1 ? 'disabled' : '') + ' class="px-1.5 py-0.5 rounded bg-stone-100 text-stone-700 font-bold text-xs disabled:opacity-25 cursor-pointer !min-h-0">▼</button>' +
+                        '<button type="button" onclick="deleteFocusCategory(\'' + c.id + '\')" class="px-2 py-0.5 rounded bg-rose-50 text-rose-600 font-semibold text-[11px] cursor-pointer ml-0.5 !min-h-0">🗑️</button>' +
                       '</div>' +
                     '</div>';
                   }).join('') +
@@ -574,7 +1164,6 @@
               '</div>'
             : '';
 
-          // 2. YPT 風格：各項目累積時數統計板
           var maxCatMins = Math.max(1, Math.max.apply(null, Object.values(catTotals)));
           var yptStatsHtml =
             '<div class="bg-white rounded-2xl p-5 border border-stone-200 shadow-sm space-y-4">' +
@@ -601,54 +1190,58 @@
                       '<span class="font-bold text-stone-800 truncate">' + c.name + '</span>' +
                       '<span class="font-mono font-extrabold text-stone-900 shrink-0">' + formatHoursMins(mins) + '</span>' +
                     '</div>' +
-                    '<div class="w-full h-2 bg-stone-200/80 rounded-full overflow-hidden">' +
-                      '<div class="h-full rounded-full transition-all duration-300" style="width:' + barW + '%; background-color:' + c.color + '"></div>' +
-                    '</div>' +
+                    '<div class="w-full h-2 bg-stone-200/80 rounded-full overflow-hidden"><div class="h-full rounded-full transition-all duration-300" style="width:' + barW + '%; background-color:' + c.color + '"></div></div>' +
                   '</div>';
                 }).join('') +
               '</div>' +
             '</div>';
 
-          // 3. 獨立進度日誌清單
-          var filteredLogs = activeFilterCatId === 'ALL'
-            ? st.logs
-            : st.logs.filter(function(l) { return l.catId === activeFilterCatId; });
-
-          var catMap = {};
-          st.cats.forEach(function(c) { catMap[c.id] = c; });
-
+          // 4. 獨立進度日誌清單
+          var filteredLogs = activeFilterCatId === 'ALL' ? st.logs : st.logs.filter(function(l) { return l.catId === activeFilterCatId; });
           var logsHtml =
             '<div class="bg-white rounded-2xl p-5 border border-stone-200 shadow-sm space-y-3">' +
               '<div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-stone-100">' +
                 '<div class="flex items-center gap-2">' +
-                  '<h3 class="text-sm font-extrabold text-stone-900">🗂️ 推進足跡紀錄（共 ' + filteredLogs.length + ' 筆）</h3>' +
+                  '<h3 class="text-sm font-extrabold text-stone-900">🗂️ 推進與遵守塗色日誌（共 ' + filteredLogs.length + ' 筆）</h3>' +
                   (activeFilterCatId !== 'ALL' ? '<button type="button" onclick="setFocusLogFilter(\'ALL\')" class="px-2 py-0.5 rounded bg-stone-200 text-stone-700 text-[11px] font-bold cursor-pointer !min-h-0">顯示全部分類 ✕</button>' : '') +
                 '</div>' +
-                '<span class="text-[11px] text-stone-400">專屬學習與申請進度日誌，不干擾月曆排程</span>' +
+                '<span class="text-[11px] text-stone-400">每筆紀錄皆同步塗色於對應日期的週時間軸右軌</span>' +
               '</div>' +
               (filteredLogs.length === 0
-                ? '<div class="py-8 text-center text-xs text-stone-400 border border-dashed border-stone-200 rounded-xl">尚無專注推進紀錄，按下上方「▶️ 開始專注計時」踏出第一步吧！</div>'
-                : '<div class="space-y-2 max-h-[380px] overflow-y-auto pr-1">' +
+                ? '<div class="py-8 text-center text-xs text-stone-400 border border-dashed border-stone-200 rounded-xl">尚無專注推進紀錄，按下上方「▶️ 開始專注計時」或點週課表上的「✓」打卡吧！</div>'
+                : '<div class="space-y-2 max-h-[340px] overflow-y-auto pr-1">' +
                     filteredLogs.map(function(log) {
                       var cat = catMap[log.catId] || { name: '未分類任務', color: '#78716c' };
                       return '<div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-stone-50 border border-stone-200/80 text-xs">' +
                         '<div class="space-y-1 min-w-0 flex-1">' +
                           '<div class="flex flex-wrap items-center gap-1.5">' +
                             '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold text-white" style="background-color:' + cat.color + '">' + cat.name + '</span>' +
-                            '<span class="font-mono text-[11px] font-bold text-amber-900 bg-amber-100/80 px-1.5 py-0.2 rounded">+' + log.minutes + ' 分鐘</span>' +
-                            '<span class="font-mono text-[10px] text-stone-400">' + log.date + ' ' + (log.time || '') + '</span>' +
+                            '<span class="font-mono text-[11px] font-bold text-amber-900 bg-amber-100/80 px-1.5 py-0.2 rounded">' + log.time + (log.endTime ? '~' + log.endTime : '') + ' (+' + log.minutes + '分)</span>' +
+                            '<span class="font-mono text-[10px] text-stone-400">' + log.date + '</span>' +
                           '</div>' +
                           '<p class="text-stone-800 font-medium break-words">' + log.note + '</p>' +
                         '</div>' +
-                        '<button type="button" onclick="deleteFocusLog(\'' + log.id + '\')" class="text-stone-400 hover:text-rose-600 px-1.5 py-1 cursor-pointer shrink-0 !min-h-0" title="刪除紀錄">✕</button>' +
+                        '<button type="button" onclick="deleteFocusLog(\'' + log.id + '\')" class="text-stone-400 hover:text-rose-600 px-1.5 py-1 cursor-pointer shrink-0 !min-h-0" title="刪除紀錄並移除右軌塗色">✕</button>' +
                       '</div>';
                     }).join('') +
                   '</div>'
               ) +
             '</div>';
 
-          root.innerHTML = timerCardHtml + yptStatsHtml + logsHtml;
+          root.innerHTML = timerCardHtml + weeklyTimelineHtml + yptStatsHtml + logsHtml;
         }
+
+        // 每 60 秒自動刷新一次「跟著時間走的紅線」位置
+        setInterval(function() {
+          var lineEl = document.getElementById('live-now-time-line');
+          if (!lineEl) return;
+          var info = getZonedNowInfo();
+          var mins = info.hour * 60 + info.minute;
+          if (mins >= START_HOUR * 60 && mins <= END_HOUR * 60) {
+            lineEl.style.top = (((mins - START_HOUR * 60) / 60) * PX_PER_HOUR) + 'px';
+            if (lineEl.lastElementChild) lineEl.lastElementChild.textContent = info.timeStr;
+          }
+        }, 60000);
 
         window.renderFocusDashboard = renderFocusUI;
         if (document.readyState === 'loading') {
@@ -658,7 +1251,6 @@
         }
       })();
     </script>
-
    <!-- TAB 1: 雙幣財務 & 圓餅圖分析 -->
     <div id="content-finance" class="space-y-6 hidden">
       <!-- 留學基金達標進度條 & 預估總資產看板 -->
