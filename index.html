@@ -309,10 +309,19 @@
           return list;
         }
 
-        function ensureFocusState() {
+       function ensureFocusState() {
           if (typeof appState === 'object' && appState) {
             if (!Array.isArray(appState.focusCategories) || appState.focusCategories.length === 0) {
               appState.focusCategories = JSON.parse(JSON.stringify(DEFAULT_FOCUS_CATS));
+            } else {
+              // 防止雲端舊資料覆蓋導致新分類（如運動、合法放空）消失：自動補齊未被手動刪除的預設分類
+              var deletedIds = Array.isArray(appState.deletedFocusCatIds) ? appState.deletedFocusCatIds : [];
+              DEFAULT_FOCUS_CATS.forEach(function(defCat) {
+                if (deletedIds.indexOf(defCat.id) === -1) {
+                  var exists = appState.focusCategories.some(function(c) { return c.id === defCat.id; });
+                  if (!exists) appState.focusCategories.push(JSON.parse(JSON.stringify(defCat)));
+                }
+              });
             }
             if (!Array.isArray(appState.focusLogs)) appState.focusLogs = [];
             if (!appState.weeklySchedule) {
@@ -925,6 +934,8 @@
           if (st.cats.length <= 1) return;
           var target = st.cats.find(function(c) { return c.id === catId; });
           if (!target || !confirm('確定要刪除「' + target.name + '」分類嗎？')) return;
+          if (!Array.isArray(appState.deletedFocusCatIds)) appState.deletedFocusCatIds = [];
+       if (appState.deletedFocusCatIds.indexOf(catId) === -1) appState.deletedFocusCatIds.push(catId);
           appState.focusCategories = st.cats.filter(function(c) { return c.id !== catId; });
           if (activeFilterCatId === catId) activeFilterCatId = 'ALL';
           if (typeof saveState === 'function') saveState();
