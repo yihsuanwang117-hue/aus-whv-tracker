@@ -222,7 +222,7 @@
       <div id="smartReminderList" class="mt-3 space-y-1.5 text-xs"></div>
     </div>
 
- <!-- TAB 0: 🍅 專注推進與雙軌週節奏時間軸 (精簡短標籤 + 點擊編輯彈窗 + 快照刪除) -->
+<!-- TAB 0: 🍅 專注推進與雙軌週節奏時間軸 (心流超時累加 + 日誌可編輯) -->
     <div id="content-guide" class="space-y-6"></div>
     <script>
       (function mountDualTrackFocusPlanner() {
@@ -252,7 +252,7 @@
 
         var START_HOUR = 6;   // 06:00
         var END_HOUR = 23;    // 23:00
-        var PX_PER_HOUR = 42; // 加高每小時刻度至 42px，讓小方塊文字清晰不擠壓
+        var PX_PER_HOUR = 42; // 每小時高度 42px
 
         var timerInterval = null;
         var totalSeconds = 25 * 60;
@@ -260,13 +260,18 @@
         var isRunning = false;
         var selectedDurationMin = 25;
         var sessionStartTimeStr = null;
+        var sessionStartTimestamp = null;
+        var sessionEndTimestamp = null;
+        var pausedElapsedSec = 0;
+        var hasChimedThisSession = false;
+        var editingFocusLogId = null;
+
         var activeFilterCatId = 'ALL';
         var isFocusCatManagerOpen = false;
         var isArchiveModalOpen = false;
         var editingBlockId = null;
         var draggedBlockId = null;
 
-        // 自動把舊版較長的卡片文字對應成精簡短標籤
         function toShortBlockLabel(rawLabel, catObj) {
           var s = String(rawLabel || '').trim();
           if (!s && catObj && catObj.short) return catObj.short;
@@ -309,12 +314,11 @@
           return list;
         }
 
-       function ensureFocusState() {
+        function ensureFocusState() {
           if (typeof appState === 'object' && appState) {
             if (!Array.isArray(appState.focusCategories) || appState.focusCategories.length === 0) {
               appState.focusCategories = JSON.parse(JSON.stringify(DEFAULT_FOCUS_CATS));
             } else {
-              // 防止雲端舊資料覆蓋導致新分類（如運動、合法放空）消失：自動補齊未被手動刪除的預設分類
               var deletedIds = Array.isArray(appState.deletedFocusCatIds) ? appState.deletedFocusCatIds : [];
               DEFAULT_FOCUS_CATS.forEach(function(defCat) {
                 if (deletedIds.indexOf(defCat.id) === -1) {
@@ -509,6 +513,7 @@
           var kept = list.filter(function(b) { return b.locked; });
 
           var candidates = [
+            { catId: 'fc_chill',   label: '放空', dur: 90,  pref: 'weekend_pm' },
             { catId: 'fc_neuro',   label: '神經', dur: 110, pref: 'morning' },
             { catId: 'fc_master',  label: '德碩', dur: 110, pref: 'morning' },
             { catId: 'fc_neuro',   label: '神經', dur: 110, pref: 'morning' },
@@ -518,8 +523,7 @@
             { catId: 'fc_star',    label: '備課', dur: 60,  pref: 'evening' },
             { catId: 'fc_sport',   label: '運動', dur: 60,  pref: 'afternoon' },
             { catId: 'fc_sport',   label: '運動', dur: 60,  pref: 'afternoon' },
-            { catId: 'fc_paper',   label: 'Paper', dur: 75, pref: 'morning' },
-            { catId: 'fc_chill',   label: '放空', dur: 150, pref: 'weekend_pm' }
+            { catId: 'fc_paper',   label: 'Paper', dur: 75, pref: 'morning' }
           ];
 
           function hasOverlap(day, sMin, eMin) {
@@ -567,7 +571,7 @@
           renderFocusUI();
         };
 
-        // --- 點擊方塊彈出編輯面板（可改時間、星期、類別、鎖定、帶入番茄鐘或刪除） ---
+        // --- 點擊方塊彈出編輯面板 ---
         window.openScheduleBlockEditor = function(blockId, evt) {
           if (evt) evt.stopPropagation();
           editingBlockId = blockId;
@@ -638,7 +642,6 @@
           renderFocusUI();
         };
 
-        // 拖曳換位邏輯
         window.onScheduleDragStart = function(evt, blockId) {
           var st = ensureFocusState();
           var list = st.sched.activeMode === 'master' ? st.sched.masterBlocks : st.sched.currentBlocks;
@@ -678,7 +681,6 @@
           renderFocusUI();
         };
 
-        // 固定錨點一鍵打卡（在右軌塗色留下遵守痕跡）
         window.checkInScheduleBlockActual = function(blockId, dateStr, evt) {
           if (evt) evt.stopPropagation();
           var st = ensureFocusState();
@@ -714,7 +716,6 @@
           if (typeof showGlobalToast === 'function') showGlobalToast('🍅 已將「' + label + '」帶入番茄鐘！');
         };
 
-        // 保存本週雙軌快照至歷史紀錄 ＋ 刪除快照功能
         window.archiveCurrentWeekSnapshot = function() {
           var st = ensureFocusState();
           var todayInfo = getZonedNowInfo();
@@ -756,13 +757,76 @@
           renderFocusUI();
         };
 
-        // --- 番茄鐘控制邏輯 ---
+        // --- 番茄鐘控制邏輯（真實時間戳校準制 ＋ 25分鐘後自動進入心流超時正計時） ---
+        function formatElapsedBadge(totalElapsedSec) {
+          var m = Math.floor(totalElapsedSec / 60);
+          var s = totalElapsedSec % 60;
+          return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+        }
+
+        function syncTimerWithRealClock() {
+          if (!isRunning || !sessionStartTimestamp) return;
+          var nowMs = Date.now();
+          var elapsedSec = Math.max(0, Math.floor((nowMs - sessionStartTimestamp) / 1000));
+          var clockEl = document.getElementById('focus-clock-display');
+          var barEl = document.getElementById('focus-clock-bar');
+          var statusEl = document.getElementById('focus-clock-substatus');
+
+          if (elapsedSec < totalSeconds) {
+            remainingSeconds = totalSeconds - elapsedSec;
+            if (clockEl) {
+              clockEl.textContent = formatMMSS(remainingSeconds);
+              clockEl.className = 'font-mono text-4xl sm:text-5xl font-black tracking-tight text-amber-300';
+            }
+            if (barEl) {
+              var pct = Math.min(100, Math.round((elapsedSec / totalSeconds) * 100));
+              barEl.style.width = pct + '%';
+              barEl.className = 'h-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-300';
+            }
+            if (statusEl) {
+              statusEl.innerHTML = '🟢 起算：' + sessionStartTimeStr + '（已進行 ' + Math.floor(elapsedSec / 60) + ' 分）';
+            }
+            document.title = '🍅 ' + formatMMSS(remainingSeconds) + ' 專注中';
+          } else {
+            // 已滿 25 分鐘且未按暫停 -> 自動進入「心流超時正計時」繼續累加！
+            remainingSeconds = 0;
+            if (!hasChimedThisSession) {
+              hasChimedThisSession = true;
+              playGentleChime();
+            }
+            var overtimeSec = elapsedSec - totalSeconds;
+            var totalMinsSoFar = Math.floor(elapsedSec / 60);
+            if (clockEl) {
+              clockEl.textContent = '+' + formatElapsedBadge(overtimeSec);
+              clockEl.className = 'font-mono text-4xl sm:text-5xl font-black tracking-tight text-emerald-300 animate-pulse';
+            }
+            if (barEl) {
+              barEl.style.width = '100%';
+              barEl.className = 'h-full bg-gradient-to-r from-emerald-400 via-teal-300 to-sky-400 transition-all duration-300';
+            }
+            if (statusEl) {
+              statusEl.innerHTML = '🔥 心流延長中！起算 ' + sessionStartTimeStr + '（累計 <strong>' + totalMinsSoFar + '</strong> 分鐘）';
+            }
+            document.title = '🔥 +' + formatElapsedBadge(overtimeSec) + ' (共' + totalMinsSoFar + '分)';
+          }
+        }
+
+        document.addEventListener('visibilitychange', function() {
+          if (document.visibilityState === 'visible') {
+            syncTimerWithRealClock();
+          }
+        });
+
         window.setFocusPresetMinutes = function(mins) {
-          if (isRunning) {
-            if (!confirm('計時器正在進行中，確定要重置為 ' + mins + ' 分鐘嗎？')) return;
+          if (isRunning || pausedElapsedSec > 0) {
+            if (!confirm('目前已有進行中的計時，確定要重置為 ' + mins + ' 分鐘嗎？')) return;
             clearInterval(timerInterval);
             isRunning = false;
             sessionStartTimeStr = null;
+            sessionStartTimestamp = null;
+            sessionEndTimestamp = null;
+            pausedElapsedSec = 0;
+            hasChimedThisSession = false;
           }
           selectedDurationMin = mins;
           totalSeconds = mins * 60;
@@ -773,44 +837,42 @@
 
         window.toggleFocusTimer = function() {
           if (isRunning) {
+            syncTimerWithRealClock();
+            pausedElapsedSec = Math.max(0, Math.floor((Date.now() - sessionStartTimestamp) / 1000));
             clearInterval(timerInterval);
             isRunning = false;
-            document.title = '⏸️ 暫停中 - ' + formatMMSS(remainingSeconds);
+            sessionEndTimestamp = null;
+            var pausedMin = Math.floor(pausedElapsedSec / 60);
+            document.title = '⏸️ 暫停中 (已累計 ' + pausedMin + ' 分)';
             renderFocusUI();
             return;
           }
+
           if (!sessionStartTimeStr) {
             sessionStartTimeStr = getZonedNowInfo().timeStr;
+            pausedElapsedSec = 0;
+            hasChimedThisSession = false;
           }
+          sessionStartTimestamp = Date.now() - (pausedElapsedSec * 1000);
+          sessionEndTimestamp = sessionStartTimestamp + (totalSeconds * 1000);
           isRunning = true;
           renderFocusUI();
-          timerInterval = setInterval(function() {
-            if (remainingSeconds > 0) {
-              remainingSeconds--;
-              var clockEl = document.getElementById('focus-clock-display');
-              var barEl = document.getElementById('focus-clock-bar');
-              if (clockEl) clockEl.textContent = formatMMSS(remainingSeconds);
-              if (barEl) {
-                var pct = Math.min(100, Math.round(((totalSeconds - remainingSeconds) / totalSeconds) * 100));
-                barEl.style.width = pct + '%';
-              }
-              document.title = '🍅 ' + formatMMSS(remainingSeconds) + ' 專注中';
-            } else {
-              clearInterval(timerInterval);
-              isRunning = false;
-              playGentleChime();
-              document.title = '✅ 完成一個番茄鐘！';
-              window.completeAndLogFocusSession(selectedDurationMin);
-            }
-          }, 1000);
+          syncTimerWithRealClock();
+          timerInterval = setInterval(syncTimerWithRealClock, 500);
         };
 
         window.finishEarlyAndLogFocus = function() {
-          var elapsedSec = totalSeconds - remainingSeconds;
+          var elapsedSec = isRunning && sessionStartTimestamp
+            ? Math.max(0, Math.floor((Date.now() - sessionStartTimestamp) / 1000))
+            : pausedElapsedSec;
           var elapsedMin = Math.max(1, Math.round(elapsedSec / 60));
+
           if (elapsedSec < 30 && !confirm('目前專注不到 1 分鐘，確定要記錄為 1 分鐘並塗色嗎？')) return;
           clearInterval(timerInterval);
           isRunning = false;
+          sessionEndTimestamp = null;
+          pausedElapsedSec = 0;
+          hasChimedThisSession = false;
           document.title = '個人生活必備 & 雙幣儲蓄目標進度追蹤';
           window.completeAndLogFocusSession(elapsedMin);
         };
@@ -838,11 +900,15 @@
           });
 
           sessionStartTimeStr = null;
+          sessionStartTimestamp = null;
+          sessionEndTimestamp = null;
+          pausedElapsedSec = 0;
+          hasChimedThisSession = false;
           if (noteInp) noteInp.value = '';
           remainingSeconds = totalSeconds;
           if (typeof saveState === 'function') saveState();
           if (typeof showGlobalToast === 'function') {
-            showGlobalToast('🎨 已自動在今天時間軸 ' + startT + '~' + endT + ' 塗色記錄！');
+            showGlobalToast('🎨 已記錄共 ' + minutesToRecord + ' 分鐘（' + startT + '~' + endT + '）並完成時間軸塗色！');
           }
           renderFocusUI();
         };
@@ -854,7 +920,7 @@
           var nowInfo = getZonedNowInfo();
           var startInp = prompt('輸入實際開始時間（例如 14:32）：', nowInfo.timeStr);
           if (!startInp || !/^\d{1,2}:\d{2}$/.test(startInp.trim())) return;
-          var minStr = prompt('輸入專注分鐘數（例如：25、45、60）：', '25');
+          var minStr = prompt('輸入專注分鐘數（例如：25、45、70）：', '25');
           var mins = parseInt(minStr, 10);
           if (!mins || mins <= 0) return;
 
@@ -875,13 +941,53 @@
           });
           if (noteInp) noteInp.value = '';
           if (typeof saveState === 'function') saveState();
-          if (typeof showGlobalToast === 'function') showGlobalToast('🎨 已補登並塗色 ' + startT + '~' + endT);
+          if (typeof showGlobalToast === 'function') showGlobalToast('🎨 已補登並塗色 ' + startT + '~' + endT + '（' + mins + '分）');
+          renderFocusUI();
+        };
+
+        // --- 日誌編輯與刪除 API ---
+        window.openEditFocusLog = function(logId) {
+          editingFocusLogId = logId;
+          renderFocusUI();
+        };
+
+        window.cancelEditFocusLog = function() {
+          editingFocusLogId = null;
+          renderFocusUI();
+        };
+
+        window.saveEditedFocusLog = function(logId) {
+          var st = ensureFocusState();
+          var target = st.logs.find(function(l) { return l.id === logId; });
+          if (!target) return;
+
+          var catEl = document.getElementById('log-edit-cat-' + logId);
+          var dateEl = document.getElementById('log-edit-date-' + logId);
+          var startEl = document.getElementById('log-edit-start-' + logId);
+          var minsEl = document.getElementById('log-edit-mins-' + logId);
+          var noteEl = document.getElementById('log-edit-note-' + logId);
+
+          if (catEl) target.catId = catEl.value;
+          if (dateEl && dateEl.value) target.date = dateEl.value;
+          if (startEl && startEl.value) target.time = startEl.value;
+          var newMins = minsEl ? parseInt(minsEl.value, 10) : target.minutes;
+          if (newMins && newMins > 0) target.minutes = newMins;
+          target.endTime = minutesToTime(timeToMinutes(target.time) + target.minutes);
+          if (noteEl) target.note = noteEl.value.trim() || target.note;
+
+          editingFocusLogId = null;
+          if (typeof saveState === 'function') saveState();
+          if (typeof showGlobalToast === 'function') {
+            showGlobalToast('✅ 已更新日誌：' + target.time + '~' + target.endTime + '（' + target.minutes + '分）');
+          }
           renderFocusUI();
         };
 
         window.deleteFocusLog = function(logId) {
+          if (!confirm('確定要刪除這筆專注日誌嗎？（時間軸上的對應塗色也會一併移除）')) return;
           var st = ensureFocusState();
           appState.focusLogs = st.logs.filter(function(l) { return l.id !== logId; });
+          if (editingFocusLogId === logId) editingFocusLogId = null;
           if (typeof saveState === 'function') saveState();
           renderFocusUI();
         };
@@ -935,7 +1041,7 @@
           var target = st.cats.find(function(c) { return c.id === catId; });
           if (!target || !confirm('確定要刪除「' + target.name + '」分類嗎？')) return;
           if (!Array.isArray(appState.deletedFocusCatIds)) appState.deletedFocusCatIds = [];
-       if (appState.deletedFocusCatIds.indexOf(catId) === -1) appState.deletedFocusCatIds.push(catId);
+          if (appState.deletedFocusCatIds.indexOf(catId) === -1) appState.deletedFocusCatIds.push(catId);
           appState.focusCategories = st.cats.filter(function(c) { return c.id !== catId; });
           if (activeFilterCatId === catId) activeFilterCatId = 'ALL';
           if (typeof saveState === 'function') saveState();
@@ -973,13 +1079,26 @@
 
           var progressPct = Math.min(100, Math.round(((totalSeconds - remainingSeconds) / totalSeconds) * 100));
 
-          // 1. 頂部番茄鐘專注啟動器
+          // 1. 頂部番茄鐘專注啟動器（支援 25 分鐘後自動進入心流超時正計時）
+          var currentElapsedSec = isRunning && sessionStartTimestamp
+            ? Math.max(0, Math.floor((Date.now() - sessionStartTimestamp) / 1000))
+            : pausedElapsedSec;
+          var isOvertime = currentElapsedSec >= totalSeconds && (isRunning || pausedElapsedSec > 0);
+          var displayClockStr = isOvertime
+            ? ('+' + formatElapsedBadge(currentElapsedSec - totalSeconds))
+            : formatMMSS(isRunning ? Math.max(0, totalSeconds - currentElapsedSec) : remainingSeconds);
+          var clockColorClass = isOvertime
+            ? 'font-mono text-4xl sm:text-5xl font-black tracking-tight text-emerald-300 animate-pulse'
+            : 'font-mono text-4xl sm:text-5xl font-black tracking-tight text-amber-300';
+          var effectiveBarPct = isOvertime ? 100 : progressPct;
+          var hasActiveSession = isRunning || pausedElapsedSec > 0;
+
           var timerCardHtml =
             '<div class="bg-gradient-to-br from-stone-900 via-stone-800 to-amber-950 text-white rounded-2xl p-5 shadow-md space-y-4">' +
               '<div class="flex flex-wrap items-center justify-between gap-2">' +
                 '<div>' +
-                  '<span class="text-[11px] font-bold uppercase tracking-wider text-amber-300">🍅 番茄鐘專注推進器（計時完成自動在下方週課表右軌塗色）</span>' +
-                  '<h2 class="text-base sm:text-lg font-extrabold mt-0.5">點擊週課表任一方塊可調整時間或直接帶入計時</h2>' +
+                  '<span class="text-[11px] font-bold uppercase tracking-wider text-amber-300">🍅 番茄鐘專注推進器（滿 ' + selectedDurationMin + ' 分鐘若未按暫停，將自動進入心流正計時累加）</span>' +
+                  '<h2 class="text-base sm:text-lg font-extrabold mt-0.5">點擊週課表任一方塊可調整時間或帶入計時，完成自動塗色</h2>' +
                 '</div>' +
                 '<div class="flex items-center gap-1.5 text-xs">' +
                   [15, 25, 45].map(function(m) {
@@ -992,10 +1111,14 @@
 
               '<div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center bg-black/25 rounded-2xl p-4 border border-white/10">' +
                 '<div class="md:col-span-4 text-center space-y-1.5">' +
-                  '<div id="focus-clock-display" class="font-mono text-4xl sm:text-5xl font-black tracking-tight text-amber-300">' + formatMMSS(remainingSeconds) + '</div>' +
-                  (sessionStartTimeStr ? '<div class="text-[11px] font-mono text-emerald-300">🟢 本輪起算時刻：' + sessionStartTimeStr + '</div>' : '<div class="text-[11px] text-stone-400">當地時間：' + nowInfo.timeStr + '</div>') +
+                  '<div id="focus-clock-display" class="' + clockColorClass + '">' + displayClockStr + '</div>' +
+                  '<div id="focus-clock-substatus" class="text-[11px] font-mono ' + (isOvertime ? 'text-emerald-300 font-bold' : 'text-stone-300') + '">' +
+                    (isOvertime
+                      ? ('🔥 心流延長中！起算 ' + sessionStartTimeStr + '（累計 ' + Math.floor(currentElapsedSec / 60) + ' 分）')
+                      : (sessionStartTimeStr ? ('🟢 起算時刻：' + sessionStartTimeStr + '（已進行 ' + Math.floor(currentElapsedSec / 60) + ' 分）') : ('當地時間：' + nowInfo.timeStr))) +
+                  '</div>' +
                   '<div class="w-full h-2 bg-stone-700 rounded-full overflow-hidden">' +
-                    '<div id="focus-clock-bar" class="h-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-300" style="width:' + progressPct + '%"></div>' +
+                    '<div id="focus-clock-bar" class="h-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-300" style="width:' + effectiveBarPct + '%"></div>' +
                   '</div>' +
                 '</div>' +
 
@@ -1008,20 +1131,20 @@
                     '</select>' +
                     '<button type="button" onclick="addCustomFocusCategory()" class="px-2.5 py-2 rounded-xl bg-stone-700 hover:bg-stone-600 text-stone-200 font-bold shrink-0 cursor-pointer" title="新增任務分類">＋ 分類</button>' +
                   '</div>' +
-                  '<input type="text" id="focus-session-note" value="' + prevDraftNote.replace(/"/g, '&quot;') + '" placeholder="這輪要推進的微目標（例如：神經第2章 / 德碩動機信）..." class="w-full px-3 py-2 rounded-xl bg-stone-800/90 border border-stone-600 text-white placeholder-stone-400 focus:outline-none focus:border-amber-400">' +
+                  '<input type="text" id="focus-session-note" value="' + prevDraftNote.replace(/"/g, '&quot;') + '" placeholder="這輪要推進的微目標（例如：製作簡報 PPT / 神經第2章）..." class="w-full px-3 py-2 rounded-xl bg-stone-800/90 border border-stone-600 text-white placeholder-stone-400 focus:outline-none focus:border-amber-400">' +
                   '<div class="flex flex-wrap items-center gap-2 pt-0.5">' +
                     '<button type="button" onclick="toggleFocusTimer()" class="flex-1 sm:flex-none px-5 py-2 rounded-xl font-extrabold text-xs cursor-pointer shadow-md ' +
                       (isRunning ? 'bg-amber-500 hover:bg-amber-400 text-stone-950' : 'bg-emerald-500 hover:bg-emerald-400 text-stone-950') + '">' +
-                      (isRunning ? '⏸️ 暫停計時' : '▶️ 開始專注計時') +
+                      (isRunning ? '⏸️ 暫停計時' : (pausedElapsedSec > 0 ? '▶️ 繼續累加計時' : '▶️ 開始專注計時')) +
                     '</button>' +
-                    (remainingSeconds < totalSeconds ? '<button type="button" onclick="finishEarlyAndLogFocus()" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs cursor-pointer">✅ 提前結算並塗色</button>' : '') +
+                    (hasActiveSession ? '<button type="button" onclick="finishEarlyAndLogFocus()" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs cursor-pointer">✅ 結束並結算全部時數</button>' : '') +
                     '<button type="button" onclick="addManualFocusLog()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-stone-200 font-semibold text-xs cursor-pointer ml-auto">📝 補登塗色</button>' +
                   '</div>' +
                 '</div>' +
               '</div>' +
             '</div>';
 
-          // 2. 點擊方塊跳出的「調整時間／星期／類別／帶入計時／刪除」編輯視窗
+          // 2. 點擊方塊跳出的編輯視窗
           var activeBlocks = st.sched.activeMode === 'master' ? st.sched.masterBlocks : st.sched.currentBlocks;
           var editingBlk = editingBlockId ? activeBlocks.find(function(b) { return b.id === editingBlockId; }) : null;
           var editorModalHtml = '';
@@ -1034,7 +1157,6 @@
                     '<h4 class="text-sm font-extrabold text-stone-900 flex items-center gap-1.5"><span>⏱️</span> 調整時段方塊：' + shortPreview + '</h4>' +
                     '<button type="button" onclick="closeScheduleBlockEditor()" class="text-stone-400 hover:text-stone-700 font-bold text-sm cursor-pointer !min-h-0">✕</button>' +
                   '</div>' +
-
                   '<div class="grid grid-cols-2 gap-2.5">' +
                     '<div>' +
                       '<label class="block font-bold text-stone-600 mb-1">星期幾</label>' +
@@ -1054,31 +1176,14 @@
                       '</select>' +
                     '</div>' +
                   '</div>' +
-
                   '<div class="grid grid-cols-2 gap-2.5">' +
-                    '<div>' +
-                      '<label class="block font-bold text-stone-600 mb-1">開始時間</label>' +
-                      '<input type="time" id="blk-edit-start" value="' + editingBlk.start + '" class="w-full px-2.5 py-1.5 bg-stone-50 border border-stone-300 rounded-lg font-mono font-bold text-stone-900">' +
-                    '</div>' +
-                    '<div>' +
-                      '<label class="block font-bold text-stone-600 mb-1">結束時間</label>' +
-                      '<input type="time" id="blk-edit-end" value="' + editingBlk.end + '" class="w-full px-2.5 py-1.5 bg-stone-50 border border-stone-300 rounded-lg font-mono font-bold text-stone-900">' +
-                    '</div>' +
+                    '<div><label class="block font-bold text-stone-600 mb-1">開始時間</label><input type="time" id="blk-edit-start" value="' + editingBlk.start + '" class="w-full px-2.5 py-1.5 bg-stone-50 border border-stone-300 rounded-lg font-mono font-bold text-stone-900"></div>' +
+                    '<div><label class="block font-bold text-stone-600 mb-1">結束時間</label><input type="time" id="blk-edit-end" value="' + editingBlk.end + '" class="w-full px-2.5 py-1.5 bg-stone-50 border border-stone-300 rounded-lg font-mono font-bold text-stone-900"></div>' +
                   '</div>' +
-
                   '<div class="grid grid-cols-2 gap-2.5 items-center">' +
-                    '<div>' +
-                      '<label class="block font-bold text-stone-600 mb-1">方塊短標籤 (2~4字)</label>' +
-                      '<input type="text" id="blk-edit-label" value="' + shortPreview.replace(/"/g, '&quot;') + '" maxlength="6" class="w-full px-2.5 py-1.5 bg-stone-50 border border-stone-300 rounded-lg font-bold text-stone-900">' +
-                    '</div>' +
-                    '<div class="pt-4">' +
-                      '<label class="flex items-center gap-1.5 cursor-pointer font-bold text-stone-700">' +
-                        '<input type="checkbox" id="blk-edit-locked" ' + (editingBlk.locked ? 'checked' : '') + ' class="rounded text-amber-700">' +
-                        '<span>🔒 鎖定不被 AI 覆蓋</span>' +
-                      '</label>' +
-                    '</div>' +
+                    '<div><label class="block font-bold text-stone-600 mb-1">方塊短標籤 (2~4字)</label><input type="text" id="blk-edit-label" value="' + shortPreview.replace(/"/g, '&quot;') + '" maxlength="6" class="w-full px-2.5 py-1.5 bg-stone-50 border border-stone-300 rounded-lg font-bold text-stone-900"></div>' +
+                    '<div class="pt-4"><label class="flex items-center gap-1.5 cursor-pointer font-bold text-stone-700"><input type="checkbox" id="blk-edit-locked" ' + (editingBlk.locked ? 'checked' : '') + ' class="rounded text-amber-700"><span>🔒 鎖定不被 AI 覆蓋</span></label></div>' +
                   '</div>' +
-
                   '<div class="pt-2 border-t border-stone-100 flex flex-wrap items-center justify-between gap-2">' +
                     '<button type="button" onclick="deleteScheduleBlockById(\'' + editingBlk.id + '\')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold cursor-pointer !min-h-0">🗑️ 刪除方塊</button>' +
                     '<button type="button" onclick="loadBlockIntoFocusTimer(\'' + editingBlk.catId + '\', \'' + shortPreview.replace(/'/g, "\\'") + '\')" class="px-2.5 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold cursor-pointer !min-h-0">🍅 帶入番茄鐘</button>' +
@@ -1111,7 +1216,6 @@
               gridLines += '<div style="top:' + ((hr - START_HOUR) * PX_PER_HOUR) + 'px; height:' + PX_PER_HOUR + 'px" class="absolute inset-x-0 border-b border-stone-100 pointer-events-none"></div>';
             }
 
-            // 左半軌：計畫方塊（一律顯示精簡短標籤：AuP / 德碩 / 德語 / 西語 / 打工 / 神經 / Paper）
             var planCardsHtml = dayPlans.map(function(blk) {
               var sM = Math.max(START_HOUR * 60, timeToMinutes(blk.start));
               var eM = Math.min(END_HOUR * 60, timeToMinutes(blk.end));
@@ -1139,7 +1243,6 @@
               '</div>';
             }).join('');
 
-            // 右半軌：實際塗色痕跡
             var actualCardsHtml = dayActuals.map(function(act) {
               var sM = Math.max(START_HOUR * 60, timeToMinutes(act.time || '09:00'));
               var eM = act.endTime ? Math.min(END_HOUR * 60, timeToMinutes(act.endTime)) : Math.min(END_HOUR * 60, sM + (Number(act.minutes) || 25));
@@ -1148,11 +1251,11 @@
               var cat = catMap[act.catId] || { color: '#059669', short: '完成' };
               var actShort = toShortBlockLabel(act.note, cat);
 
-              return '<div style="top:' + topPx + 'px; height:' + heightPx + 'px; background-color:' + cat.color + ';" ' +
-                'title="✅ 實際完成：' + act.time + '~' + (act.endTime || '') + ' (' + act.minutes + '分) ' + (act.note || '').replace(/"/g, '&quot;') + '" ' +
-                'class="absolute right-0.5 w-[47.5%] rounded-lg px-1.5 py-1 text-white shadow-xs overflow-hidden flex flex-col justify-between leading-tight">' +
+              return '<div onclick="openEditFocusLog(\'' + act.id + '\')" style="top:' + topPx + 'px; height:' + heightPx + 'px; background-color:' + cat.color + ';" ' +
+                'title="點擊編輯紀錄：' + act.time + '~' + (act.endTime || '') + ' (' + act.minutes + '分) ' + (act.note || '').replace(/"/g, '&quot;') + '" ' +
+                'class="absolute right-0.5 w-[47.5%] rounded-lg px-1.5 py-1 text-white shadow-xs overflow-hidden flex flex-col justify-between leading-tight cursor-pointer hover:brightness-110 transition">' +
                 '<span class="font-extrabold text-[11px] whitespace-nowrap">' + actShort + '</span>' +
-                '<span class="font-mono opacity-95 text-[9px]">' + act.time + '</span>' +
+                '<span class="font-mono opacity-95 text-[9px]">' + act.time + ' (' + act.minutes + 'm)</span>' +
               '</div>';
             }).join('');
 
@@ -1310,7 +1413,7 @@
               '</div>' +
             '</div>';
 
-          // 5. 獨立進度日誌清單
+          // 5. 獨立進度日誌清單（支援點擊「✏️ 編輯」修改備註、時間、分鐘數與分類）
           var filteredLogs = activeFilterCatId === 'ALL' ? st.logs : st.logs.filter(function(l) { return l.catId === activeFilterCatId; });
           var logsHtml =
             '<div class="bg-white rounded-2xl p-5 border border-stone-200 shadow-sm space-y-3">' +
@@ -1319,14 +1422,54 @@
                   '<h3 class="text-sm font-extrabold text-stone-900">🗂️ 推進與遵守塗色日誌（共 ' + filteredLogs.length + ' 筆）</h3>' +
                   (activeFilterCatId !== 'ALL' ? '<button type="button" onclick="setFocusLogFilter(\'ALL\')" class="px-2 py-0.5 rounded bg-stone-200 text-stone-700 text-[11px] font-bold cursor-pointer !min-h-0">顯示全部分類 ✕</button>' : '') +
                 '</div>' +
-                '<span class="text-[11px] text-stone-400">每筆紀錄皆同步塗色於對應日期的週時間軸右軌</span>' +
+                '<span class="text-[11px] text-stone-400">點「✏️ 編輯」可隨時修改備註或微調時間與分鐘數</span>' +
               '</div>' +
               (filteredLogs.length === 0
                 ? '<div class="py-8 text-center text-xs text-stone-400 border border-dashed border-stone-200 rounded-xl">尚無專注推進紀錄，按下上方「▶️ 開始專注計時」或點週課表上的「✓」打卡吧！</div>'
-                : '<div class="space-y-2 max-h-[340px] overflow-y-auto pr-1">' +
+                : '<div class="space-y-2 max-h-[420px] overflow-y-auto pr-1">' +
                     filteredLogs.map(function(log) {
                       var cat = catMap[log.catId] || { name: '未分類任務', color: '#78716c' };
-                      return '<div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-stone-50 border border-stone-200/80 text-xs">' +
+
+                      if (editingFocusLogId === log.id) {
+                        return '<div class="p-3.5 rounded-xl bg-amber-50/90 border-2 border-amber-400 space-y-2.5 text-xs">' +
+                          '<div class="flex items-center justify-between font-extrabold text-amber-950">' +
+                            '<span>✏️ 修改專注紀錄與塗色時段</span>' +
+                            '<button type="button" onclick="cancelEditFocusLog()" class="text-stone-500 hover:text-stone-800 cursor-pointer !min-h-0">✕</button>' +
+                          '</div>' +
+                          '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">' +
+                            '<div>' +
+                              '<label class="block text-[10px] font-bold text-stone-600 mb-0.5">任務分類</label>' +
+                              '<select id="log-edit-cat-' + log.id + '" class="w-full px-2 py-1 bg-white border border-stone-300 rounded-lg font-bold text-stone-800">' +
+                                st.cats.map(function(c) {
+                                  return '<option value="' + c.id + '" ' + (c.id === log.catId ? 'selected' : '') + '>' + c.name + '</option>';
+                                }).join('') +
+                              '</select>' +
+                            '</div>' +
+                            '<div>' +
+                              '<label class="block text-[10px] font-bold text-stone-600 mb-0.5">日期</label>' +
+                              '<input type="date" id="log-edit-date-' + log.id + '" value="' + log.date + '" class="w-full px-2 py-1 bg-white border border-stone-300 rounded-lg font-mono font-bold">' +
+                            '</div>' +
+                            '<div>' +
+                              '<label class="block text-[10px] font-bold text-stone-600 mb-0.5">開始時間</label>' +
+                              '<input type="time" id="log-edit-start-' + log.id + '" value="' + (log.time || '09:00') + '" class="w-full px-2 py-1 bg-white border border-stone-300 rounded-lg font-mono font-bold">' +
+                            '</div>' +
+                            '<div>' +
+                              '<label class="block text-[10px] font-bold text-stone-600 mb-0.5">投入分鐘數</label>' +
+                              '<input type="number" id="log-edit-mins-' + log.id + '" value="' + log.minutes + '" min="1" max="600" class="w-full px-2 py-1 bg-white border border-stone-300 rounded-lg font-mono font-bold">' +
+                            '</div>' +
+                          '</div>' +
+                          '<div>' +
+                            '<label class="block text-[10px] font-bold text-stone-600 mb-0.5">推進內容與詳細備註</label>' +
+                            '<input type="text" id="log-edit-note-' + log.id + '" value="' + (log.note || '').replace(/"/g, '&quot;') + '" placeholder="輸入具體完成事項或備註..." class="w-full px-2.5 py-1.5 bg-white border border-stone-300 rounded-lg font-medium text-stone-900">' +
+                          '</div>' +
+                          '<div class="flex justify-end gap-2 pt-1">' +
+                            '<button type="button" onclick="cancelEditFocusLog()" class="px-3 py-1 rounded-lg bg-stone-200 hover:bg-stone-300 text-stone-700 font-bold cursor-pointer !min-h-0">取消</button>' +
+                            '<button type="button" onclick="saveEditedFocusLog(\'' + log.id + '\')" class="px-3.5 py-1 rounded-lg bg-stone-900 hover:bg-stone-800 text-white font-extrabold cursor-pointer !min-h-0">💾 儲存並更新塗色</button>' +
+                          '</div>' +
+                        '</div>';
+                      }
+
+                      return '<div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-stone-50 border border-stone-200/80 hover:border-amber-300 transition text-xs">' +
                         '<div class="space-y-1 min-w-0 flex-1">' +
                           '<div class="flex flex-wrap items-center gap-1.5">' +
                             '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold text-white" style="background-color:' + cat.color + '">' + cat.name + '</span>' +
@@ -1335,7 +1478,10 @@
                           '</div>' +
                           '<p class="text-stone-800 font-medium break-words">' + log.note + '</p>' +
                         '</div>' +
-                        '<button type="button" onclick="deleteFocusLog(\'' + log.id + '\')" class="text-stone-400 hover:text-rose-600 px-1.5 py-1 cursor-pointer shrink-0 !min-h-0" title="刪除紀錄並移除右軌塗色">✕</button>' +
+                        '<div class="flex items-center gap-1 shrink-0">' +
+                          '<button type="button" onclick="openEditFocusLog(\'' + log.id + '\')" class="px-2 py-1 rounded-lg bg-white hover:bg-amber-100 text-stone-600 hover:text-amber-900 border border-stone-200 font-semibold text-[11px] cursor-pointer !min-h-0" title="修改備註或時間">✏️ 編輯</button>' +
+                          '<button type="button" onclick="deleteFocusLog(\'' + log.id + '\')" class="text-stone-400 hover:text-rose-600 px-1.5 py-1 cursor-pointer !min-h-0" title="刪除紀錄並移除右軌塗色">✕</button>' +
+                        '</div>' +
                       '</div>';
                     }).join('') +
                   '</div>'
