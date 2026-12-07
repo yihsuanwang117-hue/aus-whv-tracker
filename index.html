@@ -176,7 +176,7 @@
 
     <!-- 頁籤選單 (手機支援橫向平滑滑動，不折行不擠壓) -->
     <div class="max-w-5xl mx-auto px-2 sm:px-4 flex overflow-x-auto whitespace-nowrap gap-x-4 sm:gap-x-6 text-xs sm:text-sm hide-scrollbar border-t border-stone-100 sm:border-t-0">
-      <button type="button" onclick="switchTab('guide')" id="tab-guide" class="py-2.5 px-1 tab-active cursor-pointer flex-shrink-0">🚨 避坑指南</button>
+<button type="button" onclick="switchTab('guide')" id="tab-guide" class="py-2.5 px-1 tab-active cursor-pointer flex-shrink-0">🍅 專注推進</button>
       <button type="button" onclick="switchTab('finance')" id="tab-finance" class="py-2.5 px-1 text-stone-500 hover:text-stone-800 cursor-pointer flex-shrink-0">💰 雙幣財務</button>
       <button type="button" onclick="switchTab('calendar')" id="tab-calendar" class="py-2.5 px-1 text-stone-500 hover:text-stone-800 cursor-pointer flex-shrink-0">📅 時程日曆</button>
       <button type="button" onclick="switchTab('gear')" id="tab-gear" class="py-2.5 px-1 text-stone-500 hover:text-stone-800 cursor-pointer flex-shrink-0">🎒 裝備清單</button>
@@ -222,75 +222,364 @@
       <div id="smartReminderList" class="mt-3 space-y-1.5 text-xs"></div>
     </div>
 
-    <!-- TAB 0: 避坑指南 -->
-    <div id="content-guide" class="space-y-6">
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 space-y-2">
-          <span class="text-xs font-bold text-amber-800 tracking-wider uppercase block">澳洲法定工資底線 (Fair Work)</span>
-          <p class="text-2xl font-black text-amber-950">$33.05 <span class="text-xs font-normal">AUD/hr (Casual)</span></p>
-          <p class="text-[11px] text-amber-900 leading-relaxed">Full-time/Part-time 最低為 <strong>$26.44/hr</strong>。Casual 臨時工依法必須加上 25% Loading，低於 $33.05 的白工 Casual 皆屬違法。</p>
-        </div>
-        <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 space-y-2">
-          <span class="text-xs font-bold text-emerald-800 tracking-wider uppercase block">法定 Super 退休金</span>
-          <p class="text-2xl font-black text-emerald-950">12.0% <span class="text-xs font-normal">(雇主額外負擔)</span></p>
-          <p class="text-[11px] text-emerald-900 leading-relaxed">雇主須額外提撥 12% 至 Super 帳戶。離澳時可透過 DASP 申請領回，扣除 65% 重稅後實得約 <strong>35%</strong>。</p>
-        </div>
-        <div class="bg-blue-50/70 border border-blue-200 rounded-2xl p-4 space-y-2">
-          <span class="text-xs font-bold text-blue-800 tracking-wider uppercase block">WHV 背包客稅率 (417/462)</span>
-          <p class="text-2xl font-black text-blue-950">15% <span class="text-xs font-normal">($0 ~ $45,000 AUD)</span></p>
-          <p class="text-[11px] text-blue-900 leading-relaxed">年收入 45,000 澳幣以內依法固定扣 15% 所得稅；超過部分進入 30% 稅率級距。</p>
-        </div>
-      </div>
+   <!-- TAB 0: 🍅 專注推進與任務累積紀錄 (ADHD 友善 / YPT 風格) -->
+    <div id="content-guide" class="space-y-6"></div>
+    <script>
+      (function mountFocusYptDashboard() {
+        var DEFAULT_FOCUS_CATS = [
+          { id: 'fc_master', name: '🎓 德國碩士申請 (1-6月)', color: '#d97706' },
+          { id: 'fc_neuro',  name: '🧠 神經科學筆試惡補', color: '#7c3aed' },
+          { id: 'fc_star',   name: '🌟 星光計畫教學＋備課', color: '#0284c7' },
+          { id: 'fc_lang',   name: '🇩🇪🇪🇸 語言學習 (德/西語)', color: '#059669' },
+          { id: 'fc_paper',  name: '📄 新 Paper 與技術追蹤', color: '#4f46e5' },
+          { id: 'fc_aupair', name: '🧸 Au Pair 家庭工作', color: '#db2777' },
+          { id: 'fc_dayjob', name: '☕ 白天打工 (Kenmore/Indooroopilly)', color: '#ea580c' },
+          { id: 'fc_remote', name: '💻 遠端第二份副業', color: '#0d9488' }
+        ];
 
-      <div class="bg-white rounded-2xl p-6 border border-stone-200 shadow-sm space-y-3">
-        <div class="flex items-center justify-between pb-2 border-b border-stone-100">
-          <div>
-            <h3 class="text-sm font-bold text-stone-900 flex items-center gap-2">🚨 澳洲找工與生活避雷手冊：常見話術與高風險陷阱</h3>
-            <p class="text-xs text-stone-500 mt-0.5">點擊各項話術卡片即可展開/收合詳細解析與應對策略。</p>
-          </div>
-          <button type="button" onclick="openSettingsModal()" class="text-xs text-amber-800 hover:text-amber-900 font-bold cursor-pointer">前往設定目標 ➔</button>
-        </div>
+        var timerInterval = null;
+        var totalSeconds = 25 * 60;
+        var remainingSeconds = 25 * 60;
+        var isRunning = false;
+        var selectedDurationMin = 25;
+        var activeFilterCatId = 'ALL';
 
-        <div class="space-y-2.5 text-xs pt-1">
-          <div class="border border-stone-200 rounded-xl overflow-hidden bg-stone-50">
-            <button type="button" onclick="toggleAccordion('tip1')" class="w-full text-left p-3.5 flex justify-between items-center font-bold text-rose-700 hover:bg-stone-100 transition cursor-pointer">
-              <span>❌ 話術 1：「用 ABN 報稅可以退更多稅、時薪更高」</span>
-              <span id="tip1-icon" class="text-stone-400 font-bold ml-2">＋ 展開</span>
-            </button>
-            <div id="tip1" class="hidden p-3.5 pt-0 text-stone-600 border-t border-stone-200 bg-white leading-relaxed">
-              <strong>真相揭密</strong>：ABN 是自僱承包商。雇主叫你開 ABN 只是為了逃避工傷保險（WorkCover）、退休金與超時加班費，稅金須全額自負且無賠償保障！
-            </div>
-          </div>
-          <div class="border border-stone-200 rounded-xl overflow-hidden bg-stone-50">
-            <button type="button" onclick="toggleAccordion('tip2')" class="w-full text-left p-3.5 flex justify-between items-center font-bold text-rose-700 hover:bg-stone-100 transition cursor-pointer">
-              <span>❌ 話術 2：「前面先試工 (Trial) 2～3 天，表現好才給薪」</span>
-              <span id="tip2-icon" class="text-stone-400 font-bold ml-2">＋ 展開</span>
-            </button>
-            <div id="tip2" class="hidden p-3.5 pt-0 text-stone-600 border-t border-stone-200 bg-white leading-relaxed">
-              <strong>真相揭密</strong>：合法無薪試工僅限於展示技能的極短時間（通常 1～2 小時）。超過半天全更工作依法必須給付全額工資。
-            </div>
-          </div>
-          <div class="border border-stone-200 rounded-xl overflow-hidden bg-stone-50">
-            <button type="button" onclick="toggleAccordion('tip3')" class="w-full text-left p-3.5 flex justify-between items-center font-bold text-rose-700 hover:bg-stone-100 transition cursor-pointer">
-              <span>❌ 話術 3：「時薪 $30 包含退休金 (Inclusive of Super)」</span>
-              <span id="tip3-icon" class="text-stone-400 font-bold ml-2">＋ 展開</span>
-            </button>
-            <div id="tip3" class="hidden p-3.5 pt-0 text-stone-600 border-t border-stone-200 bg-white leading-relaxed">
-              <strong>真相揭密</strong>：應徵時務必確認是 <strong>Base + Super</strong>。若對方說含 Super，換算底薪只有 $30 ÷ 1.12 = $26.78，遠低於 Casual 法定底薪。
-            </div>
-          </div>
-          <div class="border border-stone-200 rounded-xl overflow-hidden bg-stone-50">
-            <button type="button" onclick="toggleAccordion('tip4')" class="w-full text-left p-3.5 flex justify-between items-center font-bold text-rose-700 hover:bg-stone-100 transition cursor-pointer">
-              <span>❌ 話術 4：「綁定仲介指定住宿，保證每週 40 小時工時」</span>
-              <span id="tip4-icon" class="text-stone-400 font-bold ml-2">＋ 展開</span>
-            </button>
-            <div id="tip4" class="hidden p-3.5 pt-0 text-stone-600 border-t border-stone-200 bg-white leading-relaxed">
-              <strong>真相揭密</strong>：許多黑心工頭靠高於市價的房租賺錢，抵達後可能因砍班每週只工 10 小時，賺的錢甚至不夠付房租。
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+        function ensureFocusState() {
+          if (typeof appState === 'object' && appState) {
+            if (!Array.isArray(appState.focusCategories) || appState.focusCategories.length === 0) {
+              appState.focusCategories = JSON.parse(JSON.stringify(DEFAULT_FOCUS_CATS));
+            }
+            if (!Array.isArray(appState.focusLogs)) {
+              appState.focusLogs = [];
+            }
+            return { cats: appState.focusCategories, logs: appState.focusLogs };
+          }
+          return { cats: DEFAULT_FOCUS_CATS, logs: [] };
+        }
+
+        function playGentleChime() {
+          try {
+            var ctx = new (window.AudioContext || window.webkitAudioContext)();
+            [523.25, 659.25, 783.99, 1046.50].forEach(function(freq, idx) {
+              var osc = ctx.createOscillator();
+              var gain = ctx.createGain();
+              osc.type = 'sine';
+              osc.frequency.value = freq;
+              gain.gain.setValueAtTime(0.08, ctx.currentTime + idx * 0.14);
+              gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + idx * 0.14 + 0.6);
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start(ctx.currentTime + idx * 0.14);
+              osc.stop(ctx.currentTime + idx * 0.14 + 0.65);
+            });
+          } catch (e) {}
+        }
+
+        function formatMMSS(sec) {
+          var m = Math.floor(sec / 60);
+          var s = sec % 60;
+          return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+        }
+
+        function formatHoursMins(mins) {
+          var m = Math.round(mins);
+          if (m < 60) return m + ' 分鐘';
+          var h = Math.floor(m / 60);
+          var rem = m % 60;
+          return h + ' 小時 ' + (rem > 0 ? rem + ' 分' : '');
+        }
+
+        window.setFocusPresetMinutes = function(mins) {
+          if (isRunning) {
+            if (!confirm('計時器正在進行中，確定要重置為 ' + mins + ' 分鐘嗎？')) return;
+            clearInterval(timerInterval);
+            isRunning = false;
+          }
+          selectedDurationMin = mins;
+          totalSeconds = mins * 60;
+          remainingSeconds = totalSeconds;
+          document.title = '個人生活必備 & 雙幣儲蓄目標進度追蹤';
+          renderFocusUI();
+        };
+
+        window.toggleFocusTimer = function() {
+          if (isRunning) {
+            clearInterval(timerInterval);
+            isRunning = false;
+            document.title = '⏸️ 暫停中 - ' + formatMMSS(remainingSeconds);
+            renderFocusUI();
+            return;
+          }
+          isRunning = true;
+          renderFocusUI();
+          timerInterval = setInterval(function() {
+            if (remainingSeconds > 0) {
+              remainingSeconds--;
+              var clockEl = document.getElementById('focus-clock-display');
+              var barEl = document.getElementById('focus-clock-bar');
+              if (clockEl) clockEl.textContent = formatMMSS(remainingSeconds);
+              if (barEl) {
+                var pct = Math.min(100, Math.round(((totalSeconds - remainingSeconds) / totalSeconds) * 100));
+                barEl.style.width = pct + '%';
+              }
+              document.title = '🍅 ' + formatMMSS(remainingSeconds) + ' 專注中';
+            } else {
+              clearInterval(timerInterval);
+              isRunning = false;
+              playGentleChime();
+              document.title = '✅ 完成一個番茄鐘！';
+              window.completeAndLogFocusSession(selectedDurationMin);
+            }
+          }, 1000);
+        };
+
+        window.finishEarlyAndLogFocus = function() {
+          var elapsedSec = totalSeconds - remainingSeconds;
+          var elapsedMin = Math.max(1, Math.round(elapsedSec / 60));
+          if (elapsedSec < 30 && !confirm('目前專注不到 1 分鐘，確定要記錄為 1 分鐘並結束嗎？')) return;
+          clearInterval(timerInterval);
+          isRunning = false;
+          document.title = '個人生活必備 & 雙幣儲蓄目標進度追蹤';
+          window.completeAndLogFocusSession(elapsedMin);
+        };
+
+        window.completeAndLogFocusSession = function(minutesToRecord) {
+          var st = ensureFocusState();
+          var catSel = document.getElementById('focus-active-cat');
+          var noteInp = document.getElementById('focus-session-note');
+          var catId = catSel ? catSel.value : st.cats[0].id;
+          var noteVal = noteInp ? noteInp.value.trim() : '';
+
+          var todayStr = (typeof getLocalTodayStr === 'function') ? getLocalTodayStr(0) : new Date().toISOString().slice(0, 10);
+          var nowTime = new Date().toTimeString().slice(0, 5);
+
+          st.logs.unshift({
+            id: 'fl_' + Date.now(),
+            date: todayStr,
+            time: nowTime,
+            catId: catId,
+            minutes: minutesToRecord,
+            note: noteVal || '完成一次專注推進'
+          });
+
+          if (noteInp) noteInp.value = '';
+          remainingSeconds = totalSeconds;
+          if (typeof saveState === 'function') saveState();
+          if (typeof showGlobalToast === 'function') {
+            showGlobalToast('🎉 太棒了！已記錄 ' + minutesToRecord + ' 分鐘專注推進');
+          }
+          renderFocusUI();
+        };
+
+        window.addManualFocusLog = function() {
+          var st = ensureFocusState();
+          var catSel = document.getElementById('focus-active-cat');
+          var noteInp = document.getElementById('focus-session-note');
+          var minStr = prompt('補登專注分鐘數（例如：30、45、60）：', '30');
+          var mins = parseInt(minStr, 10);
+          if (!mins || mins <= 0) return;
+
+          var noteVal = (noteInp && noteInp.value.trim()) ? noteInp.value.trim() : (prompt('簡短記錄這段時間推進了什麼（選填）：', '') || '補登專注進度');
+          var todayStr = (typeof getLocalTodayStr === 'function') ? getLocalTodayStr(0) : new Date().toISOString().slice(0, 10);
+          var nowTime = new Date().toTimeString().slice(0, 5);
+
+          st.logs.unshift({
+            id: 'fl_' + Date.now(),
+            date: todayStr,
+            time: nowTime,
+            catId: catSel ? catSel.value : st.cats[0].id,
+            minutes: mins,
+            note: noteVal
+          });
+          if (noteInp) noteInp.value = '';
+          if (typeof saveState === 'function') saveState();
+          if (typeof showGlobalToast === 'function') showGlobalToast('✅ 已補登 ' + mins + ' 分鐘推進紀錄');
+          renderFocusUI();
+        };
+
+        window.deleteFocusLog = function(logId) {
+          var st = ensureFocusState();
+          appState.focusLogs = st.logs.filter(function(l) { return l.id !== logId; });
+          if (typeof saveState === 'function') saveState();
+          renderFocusUI();
+        };
+
+        window.addCustomFocusCategory = function() {
+          var name = prompt('輸入新的專注任務分類（例如：🇩🇪 德語 B1 檢定、🏠 找房看房）：');
+          if (!name || !name.trim()) return;
+          var palette = ['#d97706', '#7c3aed', '#0284c7', '#059669', '#db2777', '#ea580c', '#4f46e5', '#0d9488'];
+          var st = ensureFocusState();
+          var newCat = {
+            id: 'fc_' + Date.now(),
+            name: name.trim(),
+            color: palette[st.cats.length % palette.length]
+          };
+          st.cats.push(newCat);
+          if (typeof saveState === 'function') saveState();
+          renderFocusUI();
+          var sel = document.getElementById('focus-active-cat');
+          if (sel) sel.value = newCat.id;
+        };
+
+        window.setFocusLogFilter = function(catId) {
+          activeFilterCatId = catId;
+          renderFocusUI();
+        };
+
+        function renderFocusUI() {
+          var root = document.getElementById('content-guide');
+          if (!root) return;
+          var st = ensureFocusState();
+          var prevSelectedCat = (document.getElementById('focus-active-cat') || {}).value || st.cats[0].id;
+          var prevDraftNote = (document.getElementById('focus-session-note') || {}).value || '';
+
+          var todayStr = (typeof getLocalTodayStr === 'function') ? getLocalTodayStr(0) : new Date().toISOString().slice(0, 10);
+          var todayMins = 0;
+          var allTimeMins = 0;
+          var catTotals = {};
+          st.cats.forEach(function(c) { catTotals[c.id] = 0; });
+
+          st.logs.forEach(function(l) {
+            var m = Number(l.minutes) || 0;
+            allTimeMins += m;
+            if (l.date === todayStr) todayMins += m;
+            if (catTotals[l.catId] !== undefined) catTotals[l.catId] += m;
+            else catTotals[l.catId] = m;
+          });
+
+          var progressPct = Math.min(100, Math.round(((totalSeconds - remainingSeconds) / totalSeconds) * 100));
+
+          // 1. 頂部番茄鐘專注啟動器（低啟動阻力設計）
+          var timerCardHtml =
+            '<div class="bg-gradient-to-br from-stone-900 via-stone-800 to-amber-950 text-white rounded-2xl p-5 sm:p-6 shadow-md space-y-4">' +
+              '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                '<div>' +
+                  '<span class="text-[11px] font-bold uppercase tracking-wider text-amber-300">🍅 ADHD 友善單一任務推進器（與時程日曆完全獨立）</span>' +
+                  '<h2 class="text-base sm:text-lg font-extrabold mt-0.5">現在先不用管全部，只要穩穩推進眼前這一小塊</h2>' +
+                '</div>' +
+                '<div class="flex items-center gap-1.5 text-xs">' +
+                  [15, 25, 45].map(function(m) {
+                    var active = selectedDurationMin === m;
+                    return '<button type="button" onclick="setFocusPresetMinutes(' + m + ')" class="px-2.5 py-1 rounded-lg font-mono font-bold cursor-pointer !min-h-0 ' +
+                      (active ? 'bg-amber-500 text-stone-950' : 'bg-white/10 text-stone-200 hover:bg-white/20') + '">' + m + 'm</button>';
+                  }).join('') +
+                '</div>' +
+              '</div>' +
+
+              '<div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center bg-black/25 rounded-2xl p-4 border border-white/10">' +
+                '<!-- 倒數時鐘 -->' +
+                '<div class="md:col-span-4 text-center space-y-2">' +
+                  '<div id="focus-clock-display" class="font-mono text-4xl sm:text-5xl font-black tracking-tight text-amber-300">' + formatMMSS(remainingSeconds) + '</div>' +
+                  '<div class="w-full h-2 bg-stone-700 rounded-full overflow-hidden">' +
+                    '<div id="focus-clock-bar" class="h-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-300" style="width:' + progressPct + '%"></div>' +
+                  '</div>' +
+                '</div>' +
+
+                '<!-- 選擇任務分類與微行動目標 -->' +
+                '<div class="md:col-span-8 space-y-2.5 text-xs">' +
+                  '<div class="flex items-center gap-2">' +
+                    '<select id="focus-active-cat" class="flex-1 px-3 py-2 rounded-xl bg-stone-800 border border-stone-600 text-white font-bold focus:outline-none focus:border-amber-400">' +
+                      st.cats.map(function(c) {
+                        return '<option value="' + c.id + '" ' + (c.id === prevSelectedCat ? 'selected' : '') + '>' + c.name + '</option>';
+                      }).join('') +
+                    '</select>' +
+                    '<button type="button" onclick="addCustomFocusCategory()" class="px-2.5 py-2 rounded-xl bg-stone-700 hover:bg-stone-600 text-stone-200 font-bold shrink-0 cursor-pointer" title="新增任務分類">＋ 分類</button>' +
+                  '</div>' +
+                  '<input type="text" id="focus-session-note" value="' + prevDraftNote.replace(/"/g, '&quot;') + '" placeholder="寫下這輪要推進的微目標（例如：整理德國碩士動機信第一段 / 複習神經傳導物質）..." class="w-full px-3 py-2 rounded-xl bg-stone-800/90 border border-stone-600 text-white placeholder-stone-400 focus:outline-none focus:border-amber-400">' +
+                  '<div class="flex flex-wrap items-center gap-2 pt-0.5">' +
+                    '<button type="button" onclick="toggleFocusTimer()" class="flex-1 sm:flex-none px-5 py-2 rounded-xl font-extrabold text-xs cursor-pointer shadow-md ' +
+                      (isRunning ? 'bg-amber-500 hover:bg-amber-400 text-stone-950' : 'bg-emerald-500 hover:bg-emerald-400 text-stone-950') + '">' +
+                      (isRunning ? '⏸️ 暫停計時' : '▶️ 開始專注計時') +
+                    '</button>' +
+                    (remainingSeconds < totalSeconds ? '<button type="button" onclick="finishEarlyAndLogFocus()" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs cursor-pointer">✅ 提前結算並紀錄</button>' : '') +
+                    '<button type="button" onclick="addManualFocusLog()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-stone-200 font-semibold text-xs cursor-pointer ml-auto">📝 補登已做時間</button>' +
+                  '</div>' +
+                '</div>' +
+              '</div>' +
+            '</div>';
+
+          // 2. YPT 風格：各項目累積時數統計板
+          var maxCatMins = Math.max(1, Math.max.apply(null, Object.values(catTotals)));
+          var yptStatsHtml =
+            '<div class="bg-white rounded-2xl p-5 border border-stone-200 shadow-sm space-y-4">' +
+              '<div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-stone-100">' +
+                '<div>' +
+                  '<h3 class="text-sm font-extrabold text-stone-900 flex items-center gap-1.5"><span>📊</span> YPT 專注累積總覽（各線任務投入時間）</h3>' +
+                  '<p class="text-xs text-stone-500 mt-0.5">點擊任一任務條可篩選下方詳細推進紀錄。</p>' +
+                '</div>' +
+                '<div class="flex items-center gap-2 text-xs font-mono">' +
+                  '<span class="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 font-bold">今日累積：' + formatHoursMins(todayMins) + '</span>' +
+                  '<span class="px-2.5 py-1 rounded-lg bg-stone-900 text-emerald-300 font-bold">總計投入：' + formatHoursMins(allTimeMins) + '</span>' +
+                '</div>' +
+              '</div>' +
+              '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">' +
+                st.cats.map(function(c) {
+                  var mins = catTotals[c.id] || 0;
+                  var barW = mins > 0 ? Math.max(6, Math.round((mins / maxCatMins) * 100)) : 0;
+                  var isSelected = activeFilterCatId === c.id;
+                  return '<div onclick="setFocusLogFilter(\'' + (isSelected ? 'ALL' : c.id) + '\')" class="p-2.5 rounded-xl border transition cursor-pointer ' +
+                    (isSelected ? 'border-amber-600 bg-amber-50/60 ring-1 ring-amber-500' : 'border-stone-200 bg-stone-50 hover:bg-white') + '">' +
+                    '<div class="flex items-center justify-between gap-2 mb-1.5">' +
+                      '<span class="font-bold text-stone-800 truncate">' + c.name + '</span>' +
+                      '<span class="font-mono font-extrabold text-stone-900 shrink-0">' + formatHoursMins(mins) + '</span>' +
+                    '</div>' +
+                    '<div class="w-full h-2 bg-stone-200/80 rounded-full overflow-hidden">' +
+                      '<div class="h-full rounded-full transition-all duration-300" style="width:' + barW + '%; background-color:' + c.color + '"></div>' +
+                    '</div>' +
+                  '</div>';
+                }).join('') +
+              '</div>' +
+            '</div>';
+
+          // 3. 獨立進度日誌清單（不混入時程日曆）
+          var filteredLogs = activeFilterCatId === 'ALL'
+            ? st.logs
+            : st.logs.filter(function(l) { return l.catId === activeFilterCatId; });
+
+          var catMap = {};
+          st.cats.forEach(function(c) { catMap[c.id] = c; });
+
+          var logsHtml =
+            '<div class="bg-white rounded-2xl p-5 border border-stone-200 shadow-sm space-y-3">' +
+              '<div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-stone-100">' +
+                '<div class="flex items-center gap-2">' +
+                  '<h3 class="text-sm font-extrabold text-stone-900">🗂️ 推進足跡紀錄（共 ' + filteredLogs.length + ' 筆）</h3>' +
+                  (activeFilterCatId !== 'ALL' ? '<button type="button" onclick="setFocusLogFilter(\'ALL\')" class="px-2 py-0.5 rounded bg-stone-200 text-stone-700 text-[11px] font-bold cursor-pointer !min-h-0">顯示全部分類 ✕</button>' : '') +
+                '</div>' +
+                '<span class="text-[11px] text-stone-400">專屬學習與申請進度日誌，不干擾月曆排程</span>' +
+              '</div>' +
+              (filteredLogs.length === 0
+                ? '<div class="py-8 text-center text-xs text-stone-400 border border-dashed border-stone-200 rounded-xl">尚無專注推進紀錄，按下上方「▶️ 開始專注計時」踏出第一步吧！</div>'
+                : '<div class="space-y-2 max-h-[380px] overflow-y-auto pr-1">' +
+                    filteredLogs.map(function(log) {
+                      var cat = catMap[log.catId] || { name: '一般任務', color: '#78716c' };
+                      return '<div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-stone-50 border border-stone-200/80 text-xs">' +
+                        '<div class="space-y-1 min-w-0 flex-1">' +
+                          '<div class="flex flex-wrap items-center gap-1.5">' +
+                            '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold text-white" style="background-color:' + cat.color + '">' + cat.name + '</span>' +
+                            '<span class="font-mono text-[11px] font-bold text-amber-900 bg-amber-100/80 px-1.5 py-0.2 rounded">+' + log.minutes + ' 分鐘</span>' +
+                            '<span class="font-mono text-[10px] text-stone-400">' + log.date + ' ' + (log.time || '') + '</span>' +
+                          '</div>' +
+                          '<p class="text-stone-800 font-medium break-words">' + log.note + '</p>' +
+                        '</div>' +
+                        '<button type="button" onclick="deleteFocusLog(\'' + log.id + '\')" class="text-stone-400 hover:text-rose-600 px-1.5 py-1 cursor-pointer shrink-0 !min-h-0" title="刪除紀錄">✕</button>' +
+                      '</div>';
+                    }).join('') +
+                  '</div>'
+              ) +
+            '</div>';
+
+          root.innerHTML = timerCardHtml + yptStatsHtml + logsHtml;
+        }
+
+        window.renderFocusDashboard = renderFocusUI;
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', renderFocusUI);
+        } else {
+          renderFocusUI();
+        }
+      })();
+    </script>
 
    <!-- TAB 1: 雙幣財務 & 圓餅圖分析 -->
     <div id="content-finance" class="space-y-6 hidden">
