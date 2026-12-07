@@ -1499,6 +1499,8 @@
           if (mins >= START_HOUR * 60 && mins <= END_HOUR * 60) {
             lineEl.style.top = (((mins - START_HOUR * 60) / 60) * PX_PER_HOUR) + 'px';
             if (lineEl.lastElementChild) lineEl.lastElementChild.textContent = info.timeStr;
+            var subEl = document.getElementById('focus-clock-substatus');
+       if (subEl && !isRunning && pausedElapsedSec === 0) subEl.textContent = '當地時間：' + info.timeStr;
           }
         }, 60000);
 
@@ -3208,6 +3210,7 @@ function getColorBadgeClass(color) {
       saveState();
       renderCalendar();
       checkSmartReminders();
+      if (typeof window.renderFocusDashboard === 'function') window.renderFocusDashboard();  
     };
 
     window.handleBaseZoneChange = function() {
