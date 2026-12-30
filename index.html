@@ -9005,8 +9005,10 @@ return '<button type="button" onclick="selectTownPlace(\'' + p.id + '\', true)" 
               '<div><label class="block text-[10px] font-bold text-stone-600 mb-0.5">預扣稅率 (%)</label><input type="number" step="1" value="' + cfg.taxRate + '" onchange="updateShiftConfigField(\'taxRate\', this.value)" class="w-full px-2 py-1 bg-stone-50 border border-stone-300 rounded-lg font-mono font-bold"></div>' +
             '</div>' +
           '</div>';
+// 3. 週一至週日每日排班輸入卡片（一鍵常用午/晚班膠囊 ＋ 快速微調開始時間）
+        var LUNCH_PRESETS = ['11:30', '12:00'];
+        var DINNER_PRESETS = ['17:00', '17:30', '18:00'];
 
-        // 3. 週一至週日每日排班輸入卡片（跟著真實日期跳動，自動辨識週六日與國定假日）
         var daysCardsHtml = '<div class="space-y-2.5">';
         for (var i = 0; i < 7; i++) {
           var dStr = addDaysStr(selectedWeekMondayStr, i);
@@ -9026,28 +9028,39 @@ return '<button type="button" onclick="selectTownPlace(\'' + p.id + '\', true)" 
           });
 
           var shiftsRowsHtml = dayShifts.length === 0
-            ? '<div class="text-[11px] text-stone-400 py-1.5 pl-1">本日無排班（Day Off）— 點右上角「＋ 加班次」快速排入</div>'
+            ? '<div class="text-[11px] text-stone-400 py-1 pl-1">本日無排班（Day Off）— 點上方時段膠囊一鍵排入</div>'
             : dayShifts.map(function(sh) {
                 var hrs = calcShiftNetHours(sh.start, sh.end, sh.breakMins);
                 var rInfo = getDayRateInfo(dStr, sh.isPH, cfg);
                 var pay = Math.round(hrs * rInfo.rate * 100) / 100;
+                var isDinner = sh.end === '21:00' || parseInt(sh.start, 10) >= 15;
+                var quickStarts = isDinner ? DINNER_PRESETS : LUNCH_PRESETS;
+
+                var quickStartPills = quickStarts.map(function(stOpt) {
+                  var active = sh.start === stOpt;
+                  return '<button type="button" onclick="updateSingleShift(\'' + dStr + '\', \'' + sh.id + '\', \'start\', \'' + stOpt + '\')" class="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold cursor-pointer !min-h-0 ' +
+                    (active ? 'bg-stone-900 text-amber-300' : 'bg-white hover:bg-stone-200 text-stone-600 border border-stone-300') + '">' + stOpt + '</button>';
+                }).join('');
 
                 return '<div class="flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-stone-50 border border-stone-200/90 text-xs">' +
-                  '<div class="flex items-center gap-1.5">' +
-                    '<input type="time" value="' + sh.start + '" onchange="updateSingleShift(\'' + dStr + '\', \'' + sh.id + '\', \'start\', this.value)" class="px-2 py-1 bg-white border border-stone-300 rounded-lg font-mono font-bold text-stone-900 !min-h-0">' +
+                  '<div class="flex items-center gap-1">' +
+                    '<span class="text-[10px] font-bold text-stone-400 mr-0.5">改開始:</span>' +
+                    quickStartPills +
+                  '</div>' +
+                  '<div class="flex items-center gap-1 border-l border-stone-200 pl-2">' +
+                    '<input type="time" value="' + sh.start + '" onchange="updateSingleShift(\'' + dStr + '\', \'' + sh.id + '\', \'start\', this.value)" class="px-1.5 py-0.5 bg-white border border-stone-300 rounded-lg font-mono font-bold text-stone-900 !min-h-0">' +
                     '<span class="text-stone-400 font-bold">~</span>' +
-                    '<input type="time" value="' + sh.end + '" onchange="updateSingleShift(\'' + dStr + '\', \'' + sh.id + '\', \'end\', this.value)" class="px-2 py-1 bg-white border border-stone-300 rounded-lg font-mono font-bold text-stone-900 !min-h-0">' +
+                    '<input type="time" value="' + sh.end + '" onchange="updateSingleShift(\'' + dStr + '\', \'' + sh.id + '\', \'end\', this.value)" class="px-1.5 py-0.5 bg-white border border-stone-300 rounded-lg font-mono font-bold text-stone-900 !min-h-0">' +
                   '</div>' +
                   '<div class="flex items-center gap-1 text-[11px]">' +
                     '<span class="text-stone-500">扣休</span>' +
-                    '<input type="number" min="0" max="120" step="15" value="' + (sh.breakMins || 0) + '" onchange="updateSingleShift(\'' + dStr + '\', \'' + sh.id + '\', \'breakMins\', this.value)" class="w-12 px-1.5 py-1 bg-white border border-stone-300 rounded-lg font-mono text-center font-bold !min-h-0">' +
+                    '<input type="number" min="0" max="120" step="15" value="' + (sh.breakMins || 0) + '" onchange="updateSingleShift(\'' + dStr + '\', \'' + sh.id + '\', \'breakMins\', this.value)" class="w-11 px-1 py-0.5 bg-white border border-stone-300 rounded-lg font-mono text-center font-bold !min-h-0">' +
                     '<span class="text-stone-500">分</span>' +
                   '</div>' +
-                  '<label class="flex items-center gap-1 text-[11px] font-bold text-rose-700 cursor-pointer px-1.5 py-1 rounded bg-rose-50/70 border border-rose-200/70">' +
+                  '<label class="flex items-center gap-1 text-[11px] font-bold text-rose-700 cursor-pointer px-1.5 py-0.5 rounded bg-rose-50/70 border border-rose-200/70">' +
                     '<input type="checkbox" onchange="updateSingleShift(\'' + dStr + '\', \'' + sh.id + '\', \'isPH\', this.checked)" ' + (rInfo.isPH ? 'checked' : '') + ' class="rounded text-rose-600">' +
                     '<span>假日2.25x</span>' +
                   '</label>' +
-                  '<input type="text" value="' + (sh.note || '').replace(/"/g, '&quot;') + '" onchange="updateSingleShift(\'' + dStr + '\', \'' + sh.id + '\', \'note\', this.value)" placeholder="備註 (如: 晚班/外場)" class="flex-1 min-w-[90px] px-2 py-1 bg-white border border-stone-300 rounded-lg text-stone-700 !min-h-0">' +
                   '<div class="ml-auto flex items-center gap-2 font-mono">' +
                     '<span class="text-stone-600 font-bold">' + hrs + 'h × $' + rInfo.rate.toFixed(2) + '</span>' +
                     '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-extrabold">= A$ ' + pay.toFixed(2) + '</span>' +
@@ -9055,6 +9068,15 @@ return '<button type="button" onclick="selectTownPlace(\'' + p.id + '\', true)" 
                   '</div>' +
                 '</div>';
               }).join('');
+
+          // 午班快捷鍵 (固定到 15:00) + 晚班快捷鍵 (固定到 21:00)
+          var lunchBtnsHtml = LUNCH_PRESETS.map(function(st) {
+            return '<button type="button" onclick="addShiftForDate(\'' + dStr + '\', \'' + st + '\', \'15:00\')" class="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-200 text-amber-950 border border-amber-300/80 font-mono font-bold text-[11px] cursor-pointer !min-h-0" title="午班 ' + st + ' ~ 15:00">☀️' + st + '-15</button>';
+          }).join('');
+
+          var dinnerBtnsHtml = DINNER_PRESETS.map(function(st) {
+            return '<button type="button" onclick="addShiftForDate(\'' + dStr + '\', \'' + st + '\', \'21:00\')" class="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-200 text-indigo-950 border border-indigo-200 font-mono font-bold text-[11px] cursor-pointer !min-h-0" title="晚班 ' + st + ' ~ 21:00">🌙' + st + '-21</button>';
+          }).join('');
 
           daysCardsHtml +=
             '<div class="bg-white rounded-2xl p-4 border ' + (isToday ? 'border-amber-500 ring-1 ring-amber-400 bg-amber-50/20' : 'border-stone-200') + ' shadow-xs space-y-2.5">' +
@@ -9064,11 +9086,11 @@ return '<button type="button" onclick="selectTownPlace(\'' + p.id + '\', true)" 
                   (isToday ? '<span class="px-2 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-extrabold">TODAY</span>' : '') +
                   '<span class="px-2 py-0.5 rounded-full border text-[11px] font-bold ' + defaultRateInfo.badgeClass + '">' + defaultRateInfo.tag + ' ($' + defaultRateInfo.rate.toFixed(2) + '/hr)</span>' +
                 '</div>' +
-                '<div class="flex flex-wrap items-center gap-1.5 text-xs">' +
-                  (daySubtotalHrs > 0 ? '<span class="font-mono font-extrabold text-emerald-800 mr-2">小計：' + Math.round(daySubtotalHrs * 100) / 100 + 'h ｜ A$ ' + daySubtotalGross.toFixed(2) + '</span>' : '') +
-                  '<button type="button" onclick="addShiftForDate(\'' + dStr + '\', \'11:00\', \'15:00\')" class="px-2 py-1 rounded-lg bg-stone-100 hover:bg-amber-100 text-stone-700 font-bold text-[11px] cursor-pointer !min-h-0">＋ 午班</button>' +
-                  '<button type="button" onclick="addShiftForDate(\'' + dStr + '\', \'17:00\', \'22:00\')" class="px-2 py-1 rounded-lg bg-stone-100 hover:bg-amber-100 text-stone-700 font-bold text-[11px] cursor-pointer !min-h-0">＋ 晚班</button>' +
-                  '<button type="button" onclick="addShiftForDate(\'' + dStr + '\', \'12:00\', \'21:00\')" class="px-2 py-1 rounded-lg bg-amber-800 hover:bg-amber-900 text-white font-bold text-[11px] cursor-pointer !min-h-0">＋ 自訂班次</button>' +
+                '<div class="flex flex-wrap items-center gap-1 text-xs">' +
+                  (daySubtotalHrs > 0 ? '<span class="font-mono font-extrabold text-emerald-800 mr-1.5">小計：' + Math.round(daySubtotalHrs * 100) / 100 + 'h｜A$' + daySubtotalGross.toFixed(2) + '</span>' : '') +
+                  lunchBtnsHtml +
+                  dinnerBtnsHtml +
+                  '<button type="button" onclick="addShiftForDate(\'' + dStr + '\', \'11:30\', \'21:00\')" class="px-2 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-[11px] cursor-pointer !min-h-0" title="自訂其他時間">＋自訂</button>' +
                 '</div>' +
               '</div>' +
               '<div class="space-y-1.5">' + shiftsRowsHtml + '</div>' +
