@@ -290,12 +290,8 @@
           return s.length > 5 ? s.slice(0, 5) : s;
         }
 
-        function buildDefaultMasterBlocks() {
+       function buildDefaultMasterBlocks() {
           var list = [];
-          [1, 2, 3, 4, 5, 6, 0].forEach(function(d) {
-            list.push({ id: 'blk_ap_am_' + d, day: d, start: '06:30', end: '08:30', catId: 'fc_aupair', label: 'AuP', locked: true, source: 'anchor' });
-            list.push({ id: 'blk_ap_pm_' + d, day: d, start: '17:00', end: '20:00', catId: 'fc_aupair', label: 'AuP', locked: true, source: 'anchor' });
-          });
           [1, 3].forEach(function(d) {
             list.push({ id: 'blk_star_live_' + d, day: d, start: '21:00', end: '22:00', catId: 'fc_star', label: '星光課', locked: true, source: 'anchor' });
           });
@@ -8349,292 +8345,754 @@ return '<button type="button" onclick="selectTownPlace(\'' + p.id + '\', true)" 
     </div>
   </div>
 
-  <!-- 🧸 動態多階段工時規劃引擎（階段一 Au Pair ＋ 階段二起可無限新增彈性工時 ＋ 下方白色大統整卡片） -->
+ <!-- 🍽️ 餐廳 Level 1 PT 每週動態排班與薪資結算引擎（自動連動雙幣財務 ＋ 專注推進時間表 ＋ Google Calendar） -->
   <script>
-    (function() {
-      var HTML_UI =
-        '<div id="aupair-master-wrapper" class="space-y-5">' +
-          '<div class="bg-gradient-to-r from-stone-900 via-stone-800 to-amber-950 text-white rounded-2xl p-5 shadow-md space-y-3">' +
-            '<div class="flex flex-wrap items-center justify-between gap-2">' +
-              '<div><span class="text-[11px] font-bold uppercase tracking-wider text-amber-300">🧭 留學基金動態多階段路線規劃器</span><h3 class="text-base sm:text-lg font-extrabold mt-0.5">距離德國碩士目標，還需要賺多少？</h3></div>' +
-              '<div class="flex items-center gap-1.5">' +
-                '<button type="button" onclick="setApPlannerMode(\'sprint\')" class="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-extrabold cursor-pointer !min-h-0">⚡ 3/9 前存滿衝刺</button>' +
-                '<button type="button" onclick="setApPlannerMode(\'balanced\')" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-bold cursor-pointer !min-h-0">⚖️ 輕鬆平衡模式</button>' +
-              '</div>' +
-            '</div>' +
-            '<div class="grid grid-cols-3 gap-2.5 pt-2 border-t border-white/10 text-xs">' +
-              '<div class="bg-white/5 rounded-xl p-2.5"><span class="text-stone-400 block text-[11px]">留學目標總額</span><strong id="pl-target-aud" class="font-mono text-sm sm:text-base font-extrabold text-white mt-0.5 block">A$ 18,298</strong><span id="pl-target-twd-sub" class="text-[10px] text-stone-400">NT$ 400,000</span></div>' +
-              '<div class="bg-white/5 rounded-xl p-2.5"><span class="text-stone-400 block text-[11px]">目前已存淨資產</span><strong id="pl-current-aud" class="font-mono text-sm sm:text-base font-extrabold text-emerald-400 mt-0.5 block">A$ 0</strong><span class="text-[10px] text-stone-400">即時同步雙幣財務</span></div>' +
-              '<div class="bg-amber-500/20 border border-amber-400/40 rounded-xl p-2.5"><span class="text-amber-200 block text-[11px] font-bold">剩餘待賺總缺口</span><strong id="pl-total-gap-aud" class="font-mono text-sm sm:text-base font-extrabold text-amber-300 mt-0.5 block">A$ 18,298</strong><span id="pl-ideal-extra-hint" class="text-[10px] text-amber-200/80">試算中...</span></div>' +
-            '</div>' +
-          '</div>' +
+    (function mountRestaurantShiftEngine() {
+      // 2026-2027 昆士蘭 (QLD) 國定假日清單（自動偵測並套用 2.25x 倍率）
+      var QLD_PUBLIC_HOLIDAYS = {
+        '2026-12-25': '聖誕節 Christmas Day',
+        '2026-12-26': '節禮日 Boxing Day',
+        '2026-12-28': '節禮日補假 Boxing Day Holiday',
+        '2027-01-01': '元旦 New Year\'s Day',
+        '2027-01-26': '澳洲國慶日 Australia Day',
+        '2027-03-26': '耶穌受難日 Good Friday',
+        '2027-03-27': '復活節週六 Easter Saturday',
+        '2027-03-28': '復活節週日 Easter Sunday',
+        '2027-03-29': '復活節週一 Easter Monday',
+        '2027-04-25': '澳紐軍團日 Anzac Day',
+        '2027-04-26': '澳紐軍團日補假 Anzac Day Holiday',
+        '2027-05-03': '勞動節 Labour Day (QLD)',
+        '2027-08-11': '布里斯本展覽日 Ekka Show Day',
+        '2027-10-04': '國王壽辰 King\'s Birthday (QLD)',
+        '2027-12-25': '聖誕節 Christmas Day',
+        '2027-12-27': '聖誕節補假',
+        '2027-12-28': '節禮日補假'
+      };
 
-          '<div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs items-start">' +
-            '<div class="bg-gradient-to-br from-amber-50 via-white to-orange-50/60 rounded-2xl p-5 border border-amber-200 shadow-sm space-y-4">' +
-              '<div class="flex items-start justify-between gap-2">' +
-                '<div><span class="px-2 py-0.5 rounded-full bg-amber-600/15 text-amber-900 font-extrabold text-[11px]">階段一｜零房租包吃住紅利期</span><h4 class="text-base font-extrabold text-stone-900 mt-1">🧸 Au Pair 固定合約 ＋ 兼職補貼</h4></div>' +
-                '<span id="ap-contract-weeks-badge" class="px-2.5 py-1 rounded-xl bg-stone-900 text-amber-300 font-mono font-bold text-[11px] shrink-0">剩餘 13.0 週</span>' +
-              '</div>' +
-              '<div class="grid grid-cols-2 gap-2.5 bg-white p-3 rounded-xl border border-amber-200/80">' +
-                '<div><label class="block text-[11px] font-bold text-stone-500 mb-1">合約開始日</label><input type="date" id="apStartDate" value="2026-12-09" onchange="saveAndRecalcAuPairPlan()" class="w-full px-2 py-1.5 bg-stone-50 border border-stone-300 rounded-lg font-mono font-bold text-stone-800 !min-h-0"></div>' +
-                '<div><label class="block text-[11px] font-bold text-stone-500 mb-1">合約結束日 (3個月)</label><input type="date" id="apEndDate" value="2027-03-09" onchange="saveAndRecalcAuPairPlan()" class="w-full px-2 py-1.5 bg-stone-50 border border-stone-300 rounded-lg font-mono font-bold text-stone-800 !min-h-0"></div>' +
-                '<div><label class="block text-[11px] font-bold text-stone-500 mb-1">Au Pair 固定週薪 (AUD)</label><input type="number" id="apWeeklyPay" value="350" oninput="saveAndRecalcAuPairPlan()" class="w-full px-2 py-1.5 bg-stone-50 border border-stone-300 rounded-lg font-mono font-bold text-emerald-700 !min-h-0"></div>' +
-                '<div><label class="block text-[11px] font-bold text-stone-500 mb-1">個人零用開銷 / 週</label><input type="number" id="apPersonalSpend" value="30" oninput="saveAndRecalcAuPairPlan()" class="w-full px-2 py-1.5 bg-stone-50 border border-stone-300 rounded-lg font-mono font-bold text-rose-600 !min-h-0"></div>' +
-              '</div>' +
-              '<div class="bg-white p-3.5 rounded-xl border border-amber-300/80 space-y-2">' +
-                '<div class="flex items-center justify-between"><label class="font-extrabold text-stone-800">💪 每週額外兼職 / 加時補貼目標</label><span class="font-mono font-extrabold text-sm text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-lg">+ A$ <span id="ap-extra-slider-val">200</span> / 週</span></div>' +
-                '<input type="range" id="apExtraWeeklySlider" min="0" max="600" step="10" value="200" oninput="syncExtraSliderAndRecalc(this.value)" class="w-full accent-amber-600 cursor-pointer">' +
-                '<div class="flex justify-between text-[10px] text-stone-400 font-mono"><span>A$0 (純靠保底)</span><span>A$200 (約7h兼職)</span><span>A$400 (約14h兼職)</span><span>A$600</span></div>' +
-                '<div id="pl-burnout-guard" class="pt-1 text-[11px] font-semibold text-emerald-700">🟢 體力負荷評估：計算中...</div>' +
-              '</div>' +
-              '<div class="grid grid-cols-2 gap-2.5">' +
-                '<div class="bg-white rounded-xl p-3 border border-stone-200"><span class="text-[11px] text-stone-500 block">Au Pair 保底淨入袋</span><strong id="ap-guaranteed-total" class="text-base font-extrabold font-mono text-emerald-700 mt-0.5 block">A$ 4,160</strong><span class="text-[10px] text-stone-400">已扣除個人零用開銷</span></div>' +
-                '<div class="bg-stone-900 text-white rounded-xl p-3"><span class="text-[11px] text-amber-300 block">含兼職補貼 3 個月總存</span><strong id="ap-with-extra-total" class="text-base font-extrabold font-mono text-white mt-0.5 block">A$ 6,760</strong><span id="ap-extra-subtext" class="text-[10px] text-stone-400">含每週 +A$200 補貼</span></div>' +
-              '</div>' +
-            '</div>' +
+      var DAY_NAMES = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+      var selectedWeekMondayStr = null; // 目前檢視的週一日期 (YYYY-MM-DD)
 
-            '<div class="bg-white rounded-2xl p-5 border border-stone-200 shadow-sm space-y-3.5">' +
-              '<div class="flex items-center justify-between gap-2">' +
-                '<div><span class="px-2 py-0.5 rounded-full bg-sky-600/15 text-sky-900 font-extrabold text-[11px]">階段二起｜合約後新工作與彈性排班</span><h4 class="text-base font-extrabold text-stone-900 mt-1">💼 後續工作階段（支援不穩定工時）</h4></div>' +
-                '<button type="button" onclick="addSubsequentWorkStage()" class="px-3 py-1.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-extrabold cursor-pointer shadow-xs shrink-0 !min-h-0">＋ 新增工作階段</button>' +
-              '</div>' +
-              '<p class="text-[11px] text-stone-500">若未來接的新工作時數不固定，可設定<strong>「保底工時 ～ 樂觀工時」</strong>，系統會自動計算保守與樂觀存錢區間。</p>' +
-              '<div id="subsequent-stages-container" class="space-y-3"></div>' +
-              '<div id="pl-phase2-status-box" class="rounded-xl p-3 bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 font-semibold leading-relaxed">📊 試算載入中...</div>' +
-            '</div>' +
-          '</div>' +
-
-          '<div id="planner-unified-summary-card" class="bg-white rounded-2xl p-5 sm:p-6 border border-stone-200 shadow-sm space-y-4">' +
-            '<div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-stone-100">' +
-              '<div><span class="text-[11px] font-extrabold uppercase tracking-wider text-amber-800">📊 離澳前總資產大統整（即時連動雙幣財務 ＋ 全部工作階段）</span><h4 class="text-base font-extrabold text-stone-900 mt-0.5">預期最終總存款與德國碩士目標達成率</h4></div>' +
-              '<span id="sum-final-badge" class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 font-mono font-extrabold text-xs">預估達標率 0%</span>' +
-            '</div>' +
-            '<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">' +
-              '<div class="bg-stone-50 rounded-xl p-3.5 border border-stone-200/80"><span class="text-stone-500 block text-[11px]">1. 目前帳面已存淨資產</span><strong id="sum-current-twd" class="text-base sm:text-lg font-extrabold font-mono text-stone-900 mt-1 block">NT$ 0</strong><span id="sum-current-aud" class="text-[11px] font-mono text-stone-500">約 A$ 0</span></div>' +
-              '<div class="bg-amber-50/60 rounded-xl p-3.5 border border-amber-200/80"><span class="text-amber-900 font-bold block text-[11px]">2. 階段一 Au Pair 預估淨存</span><strong id="sum-ap-twd" class="text-base sm:text-lg font-extrabold font-mono text-amber-900 mt-1 block">+ NT$ 0</strong><span id="sum-ap-aud" class="text-[11px] font-mono text-amber-800/80">+ A$ 0（零房租期）</span></div>' +
-              '<div class="bg-sky-50/60 rounded-xl p-3.5 border border-sky-200/80"><span class="text-sky-900 font-bold block text-[11px]">3. 階段二起新工作預估淨存</span><strong id="sum-post-twd" class="text-base sm:text-lg font-extrabold font-mono text-sky-900 mt-1 block">+ NT$ 0</strong><span id="sum-post-range-aud" class="text-[11px] font-mono text-sky-800/80">保守 A$0 ～ 樂觀 A$0</span></div>' +
-              '<div class="bg-stone-900 text-white rounded-xl p-3.5"><span class="text-amber-300 font-bold block text-[11px]">4. 離澳前預估最終總存款</span><strong id="sum-grand-twd" class="text-base sm:text-lg font-extrabold font-mono text-emerald-300 mt-1 block">NT$ 0</strong><span id="sum-grand-aud" class="text-[11px] font-mono text-stone-300">約 A$ 0（保底 A$0）</span></div>' +
-            '</div>' +
-            '<div class="space-y-1.5">' +
-              '<div class="flex justify-between text-[11px] font-bold"><span class="text-stone-600">全階段累計達成進度（現有存款 ＋ 階段一 ＋ 階段二起）</span><span id="sum-progress-text" class="font-mono text-stone-900">0% / 目標 NT$ 400,000</span></div>' +
-              '<div class="w-full h-3 bg-stone-100 rounded-full overflow-hidden border border-stone-200 p-0.5"><div id="sum-progress-bar" class="h-full bg-gradient-to-r from-amber-500 via-emerald-500 to-teal-500 rounded-full transition-all duration-300" style="width: 0%"></div></div>' +
-            '</div>' +
-          '</div>' +
-        '</div>';
-
-      var DEFAULT_STAGES = [{ id: 'st_default_1', name: '合約後全職 / 彈性新工作', startDate: '2027-03-10', endDate: '2027-06-30', hourlyRate: 28, minHours: 28, maxHours: 38, weeklyLivingCost: 350 }];
-
-      function getWorkStages() {
-        if (typeof appState === 'object' && appState) {
-          if (!Array.isArray(appState.workStages) || appState.workStages.length === 0) appState.workStages = JSON.parse(JSON.stringify(DEFAULT_STAGES));
-          return appState.workStages;
+      function getBrisTodayStr() {
+        if (typeof getLocalTodayStr === 'function') return getLocalTodayStr(0);
+        var tz = (typeof appState !== 'undefined' && appState && appState.userTimeZone) ? appState.userTimeZone : 'Australia/Brisbane';
+        try {
+          var parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+          var m = {}; parts.forEach(function(p) { m[p.type] = p.value; });
+          return m.year + '-' + m.month + '-' + m.day;
+        } catch (e) {
+          return new Date().toISOString().slice(0, 10);
         }
-        return DEFAULT_STAGES;
       }
 
-      window.renderSubsequentStagesList = function() {
-        var container = document.getElementById('subsequent-stages-container');
-        if (!container) return;
-        var stages = getWorkStages();
-        container.innerHTML = stages.map(function(st, idx) {
-          var sDt = new Date((st.startDate || '2027-03-10') + 'T00:00:00');
-          var eDt = new Date((st.endDate || '2027-06-30') + 'T00:00:00');
-          var wks = Math.max(0, Math.round((eDt - sDt) / 86400000) / 7);
-          var minNetW = ((parseFloat(st.hourlyRate) || 0) * (parseFloat(st.minHours) || 0)) - (parseFloat(st.weeklyLivingCost) || 0);
-          var maxNetW = ((parseFloat(st.hourlyRate) || 0) * (parseFloat(st.maxHours) || 0)) - (parseFloat(st.weeklyLivingCost) || 0);
-          return '<div class="p-3.5 rounded-xl bg-stone-50 border border-stone-200 space-y-2.5">' +
-            '<div class="flex items-center justify-between gap-2">' +
-              '<div class="flex items-center gap-1.5 flex-1"><span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-900 font-mono font-bold text-[10px]">#' + (idx + 1) + '</span><input type="text" value="' + (st.name || '').replace(/"/g, '&quot;') + '" onchange="updateWorkStageField(\'' + st.id + '\', \'name\', this.value)" placeholder="輸入工作名稱" class="w-full px-2 py-1 bg-white border border-stone-300 rounded-lg font-bold text-stone-900 text-xs !min-h-0"></div>' +
-              '<span class="font-mono text-[11px] font-bold text-sky-800 shrink-0">' + wks.toFixed(1) + ' 週</span>' +
-              (stages.length > 1 ? '<button type="button" onclick="removeWorkStage(\'' + st.id + '\')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[11px] cursor-pointer !min-h-0">✕</button>' : '') +
-            '</div>' +
-            '<div class="grid grid-cols-2 gap-2">' +
-              '<div><label class="block text-[10px] font-bold text-stone-500 mb-0.5">開始日</label><input type="date" value="' + (st.startDate || '') + '" onchange="updateWorkStageField(\'' + st.id + '\', \'startDate\', this.value)" class="w-full px-2 py-1 bg-white border border-stone-300 rounded-lg font-mono text-[11px] font-bold !min-h-0"></div>' +
-              '<div><label class="block text-[10px] font-bold text-stone-500 mb-0.5">結束日</label><input type="date" value="' + (st.endDate || '') + '" onchange="updateWorkStageField(\'' + st.id + '\', \'endDate\', this.value)" class="w-full px-2 py-1 bg-white border border-stone-300 rounded-lg font-mono text-[11px] font-bold !min-h-0"></div>' +
-            '</div>' +
-            '<div class="grid grid-cols-4 gap-1.5">' +
-              '<div><label class="block text-[10px] font-bold text-stone-500 mb-0.5">稅後時薪</label><input type="number" value="' + (st.hourlyRate || 0) + '" oninput="updateWorkStageField(\'' + st.id + '\', \'hourlyRate\', this.value)" class="w-full px-1.5 py-1 bg-white border border-stone-300 rounded-lg font-mono text-[11px] font-bold text-stone-800 !min-h-0"></div>' +
-              '<div><label class="block text-[10px] font-bold text-amber-800 mb-0.5">保底時數/週</label><input type="number" value="' + (st.minHours || 0) + '" oninput="updateWorkStageField(\'' + st.id + '\', \'minHours\', this.value)" class="w-full px-1.5 py-1 bg-white border border-amber-300 rounded-lg font-mono text-[11px] font-bold text-amber-900 !min-h-0"></div>' +
-              '<div><label class="block text-[10px] font-bold text-emerald-700 mb-0.5">樂觀時數/週</label><input type="number" value="' + (st.maxHours || 0) + '" oninput="updateWorkStageField(\'' + st.id + '\', \'maxHours\', this.value)" class="w-full px-1.5 py-1 bg-white border border-emerald-300 rounded-lg font-mono text-[11px] font-bold text-emerald-800 !min-h-0"></div>' +
-              '<div><label class="block text-[10px] font-bold text-rose-600 mb-0.5">生活開銷/週</label><input type="number" value="' + (st.weeklyLivingCost || 0) + '" oninput="updateWorkStageField(\'' + st.id + '\', \'weeklyLivingCost\', this.value)" class="w-full px-1.5 py-1 bg-white border border-stone-300 rounded-lg font-mono text-[11px] font-bold text-rose-600 !min-h-0"></div>' +
-            '</div>' +
-            '<div class="flex items-center justify-between text-[11px] pt-1 border-t border-stone-200/80"><span class="text-stone-500">扣除生活費後每週淨存區間：</span><span class="font-mono font-extrabold text-sky-900">A$ ' + Math.round(minNetW) + ' ～ A$ ' + Math.round(maxNetW) + ' / 週</span></div>' +
-          '</div>';
-        }).join('');
-      };
+      function parseDateLocal(dStr) {
+        var p = dStr.split('-').map(Number);
+        return new Date(p[0], p[1] - 1, p[2]);
+      }
 
-      window.addSubsequentWorkStage = function() {
-        var stages = getWorkStages();
-        var last = stages[stages.length - 1];
-        stages.push({ id: 'st_' + Date.now(), name: '新接工作階段 #' + (stages.length + 1), startDate: (last && last.endDate) ? last.endDate : '2027-05-01', endDate: '2027-06-30', hourlyRate: 29, minHours: 25, maxHours: 38, weeklyLivingCost: 350 });
-        if (typeof saveState === 'function') saveState();
-        window.renderSubsequentStagesList();
-        window.recalcAuPairPlanUI();
-      };
+      function formatDateLocal(dt) {
+        return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+      }
 
-      window.removeWorkStage = function(stageId) {
-        var stages = getWorkStages();
-        if (stages.length <= 1) return;
-        appState.workStages = stages.filter(function(s) { return s.id !== stageId; });
-        if (typeof saveState === 'function') saveState();
-        window.renderSubsequentStagesList();
-        window.recalcAuPairPlanUI();
-      };
+      function getMondayOfDateStr(dStr) {
+        var dt = parseDateLocal(dStr);
+        var dow = dt.getDay(); // 0=Sun, 1=Mon
+        var diff = (dow === 0) ? -6 : (1 - dow);
+        return formatDateLocal(new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + diff));
+      }
 
-      window.updateWorkStageField = function(stageId, field, value) {
-        var target = getWorkStages().find(function(s) { return s.id === stageId; });
-        if (!target) return;
-        target[field] = (field === 'name' || field === 'startDate' || field === 'endDate') ? value : (parseFloat(value) || 0);
-        if (typeof saveState === 'function') saveState();
-        if (field === 'startDate' || field === 'endDate') window.renderSubsequentStagesList();
-        window.recalcAuPairPlanUI();
-      };
+      function addDaysStr(dStr, days) {
+        var dt = parseDateLocal(dStr);
+        return formatDateLocal(new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + days));
+      }
 
-      window.syncExtraSliderAndRecalc = function(val) {
-        var labelEl = document.getElementById('ap-extra-slider-val');
-        if (labelEl) labelEl.textContent = val;
-        window.saveAndRecalcAuPairPlan();
-      };
-
-      window.setApPlannerMode = function(mode) {
-        var slider = document.getElementById('apExtraWeeklySlider');
-        if (!slider) return;
-        slider.value = (mode === 'sprint') ? Math.min(600, Math.max(0, parseInt(slider.dataset.idealSprint || '250', 10))) : 150;
-        window.syncExtraSliderAndRecalc(slider.value);
-      };
-
-      window.saveAndRecalcAuPairPlan = function() {
-        var sEl = document.getElementById('apStartDate'), eEl = document.getElementById('apEndDate'), wPayEl = document.getElementById('apWeeklyPay'), pSpendEl = document.getElementById('apPersonalSpend'), extraSlider = document.getElementById('apExtraWeeklySlider');
-        if (!sEl || !eEl || !wPayEl || !extraSlider) return;
+      function ensureShiftState() {
         if (typeof appState === 'object' && appState) {
-          appState.auPairContract = { startDate: sEl.value || '2026-12-09', endDate: eEl.value || '2027-03-09', weeklyPay: parseFloat(wPayEl.value) || 0, personalSpend: pSpendEl ? (parseFloat(pSpendEl.value) || 0) : 30, extraWeekly: parseFloat(extraSlider.value) || 0 };
-          if (typeof saveState === 'function') saveState();
+          if (!appState.restaurantShiftData) {
+            appState.restaurantShiftData = {
+              config: {
+                baseRate: 24.95,      // Hospitality Award Level 1 PT 平日基準時薪
+                satMult: 1.25,        // 週六 1.25x
+                sunMult: 1.50,        // 週日 1.50x
+                phMult: 2.25,         // 國定假日 2.25x
+                superRate: 12,        // 雇主提撥 12%
+                taxRate: 15,          // WHV 15% 預扣稅
+                deductUnpaidBreak: true // 滿 5 小時自動扣 30 分鐘無薪休息（可開關）
+              },
+              weeks: {} // key: weekMondayStr -> { confirmed: bool, confirmedAt: str, txId: str, shifts: { 'YYYY-MM-DD': [{ id, start, end, breakMins, isPH, note }] } }
+            };
+          }
+          var cfg = appState.restaurantShiftData.config;
+          if (cfg.baseRate === undefined) cfg.baseRate = 24.95;
+          if (cfg.satMult === undefined) cfg.satMult = 1.25;
+          if (cfg.sunMult === undefined) cfg.sunMult = 1.50;
+          if (cfg.phMult === undefined) cfg.phMult = 2.25;
+          if (cfg.superRate === undefined) cfg.superRate = 12;
+          if (cfg.taxRate === undefined) cfg.taxRate = 15;
+          if (!appState.restaurantShiftData.weeks) appState.restaurantShiftData.weeks = {};
+          return appState.restaurantShiftData;
         }
-        window.recalcAuPairPlanUI();
-      };
+        return {
+          config: { baseRate: 24.95, satMult: 1.25, sunMult: 1.50, phMult: 2.25, superRate: 12, taxRate: 15, deductUnpaidBreak: true },
+          weeks: {}
+        };
+      }
 
-      window.recalcAuPairPlanUI = function() {
-        var sEl = document.getElementById('apStartDate'), eEl = document.getElementById('apEndDate'), wPayEl = document.getElementById('apWeeklyPay'), pSpendEl = document.getElementById('apPersonalSpend'), extraSlider = document.getElementById('apExtraWeeklySlider');
-        if (!sEl || !eEl || !wPayEl || !extraSlider) return;
-
-        if (typeof appState === 'object' && appState && appState.auPairContract && !sEl.dataset.loaded) {
-          var c = appState.auPairContract;
-          sEl.value = c.startDate || '2026-12-09';
-          eEl.value = c.endDate || '2027-03-09';
-          wPayEl.value = c.weeklyPay !== undefined ? c.weeklyPay : 350;
-          if (pSpendEl) pSpendEl.value = c.personalSpend !== undefined ? c.personalSpend : 30;
-          extraSlider.value = c.extraWeekly !== undefined ? c.extraWeekly : 200;
-          sEl.dataset.loaded = '1';
+      function getOrCreateWeekRecord(mondayStr) {
+        var data = ensureShiftState();
+        if (!data.weeks[mondayStr]) {
+          var shiftsObj = {};
+          for (var i = 0; i < 7; i++) {
+            var dStr = addDaysStr(mondayStr, i);
+            shiftsObj[dStr] = [];
+          }
+          data.weeks[mondayStr] = {
+            confirmed: false,
+            confirmedAt: '',
+            txId: '',
+            shifts: shiftsObj
+          };
         }
-
-        var extraWeekly = parseFloat(extraSlider.value) || 0;
-        var labelEl = document.getElementById('ap-extra-slider-val');
-        if (labelEl) labelEl.textContent = extraWeekly;
-
-        var startDt = new Date((sEl.value || '2026-12-09') + 'T00:00:00');
-        var endDt = new Date((eEl.value || '2027-03-09') + 'T00:00:00');
-        var totalApWeeks = Math.max(0, Math.round((endDt - startDt) / 86400000) / 7);
-        var today = new Date(); today.setHours(0, 0, 0, 0);
-        var remainApWeeks = Math.max(0, Math.round((endDt - (today > startDt ? today : startDt)) / 86400000) / 7);
-
-        var weeklyPay = parseFloat(wPayEl.value) || 0;
-        var personalSpend = pSpendEl ? (parseFloat(pSpendEl.value) || 0) : 30;
-        var netBaseWeekly = Math.max(0, weeklyPay - personalSpend);
-        var guaranteedTotalAud = Math.round(remainApWeeks * netBaseWeekly);
-        var phase1TotalAud = Math.round(remainApWeeks * (netBaseWeekly + extraWeekly));
-
-        var phase2MinAud = 0, phase2MaxAud = 0;
-        getWorkStages().forEach(function(st) {
-          var stStart = new Date((st.startDate || '2027-03-10') + 'T00:00:00');
-          var stEnd = new Date((st.endDate || '2027-06-30') + 'T00:00:00');
-          var remWks = Math.max(0, Math.round((stEnd - (today > stStart ? today : stStart)) / 86400000) / 7);
-          phase2MinAud += remWks * (((parseFloat(st.hourlyRate) || 0) * (parseFloat(st.minHours) || 0)) - (parseFloat(st.weeklyLivingCost) || 0));
-          phase2MaxAud += remWks * (((parseFloat(st.hourlyRate) || 0) * (parseFloat(st.maxHours) || 0)) - (parseFloat(st.weeklyLivingCost) || 0));
-        });
-        phase2MinAud = Math.round(phase2MinAud);
-        phase2MaxAud = Math.round(phase2MaxAud);
-        var phase2MidAud = Math.round((phase2MinAud + phase2MaxAud) / 2);
-
-        var rate = (typeof appState === 'object' && appState && (appState.fxRate || appState.exchangeRate)) ? parseFloat(appState.fxRate || appState.exchangeRate) : 22.0;
-        if (!rate || rate <= 0) rate = 22.0;
-        var targetTwd = (typeof appState === 'object' && appState && (appState.targetNTD || appState.targetSavingsTWD)) ? parseFloat(appState.targetNTD || appState.targetSavingsTWD) : 400000;
-        var currentNtd = parseFloat(((document.getElementById('totalSavingsNTD') || {}).textContent || '0').replace(/[^\d.-]/g, '')) || 0;
-
-        var targetAud = Math.round(targetTwd / rate);
-        var currentAud = Math.round(currentNtd / rate);
-        var currentGapAud = Math.max(0, Math.round((targetTwd - currentNtd) / rate));
-        var idealExtraPerWeek = remainApWeeks > 0 ? Math.max(0, Math.ceil((currentGapAud - guaranteedTotalAud) / remainApWeeks)) : 0;
-        extraSlider.dataset.idealSprint = idealExtraPerWeek;
-
-        document.getElementById('pl-target-aud').textContent = 'A$ ' + targetAud.toLocaleString();
-        document.getElementById('pl-target-twd-sub').textContent = 'NT$ ' + Math.round(targetTwd).toLocaleString();
-        document.getElementById('pl-current-aud').textContent = 'A$ ' + currentAud.toLocaleString();
-        document.getElementById('pl-total-gap-aud').textContent = 'A$ ' + currentGapAud.toLocaleString();
-        document.getElementById('pl-ideal-extra-hint').textContent = remainApWeeks > 0 ? ('若3/9前存滿需 +A$' + idealExtraPerWeek + '/週') : '合約期已結束';
-        document.getElementById('ap-contract-weeks-badge').textContent = '剩餘 ' + remainApWeeks.toFixed(1) + ' 週 / 共 ' + totalApWeeks.toFixed(1) + ' 週';
-        document.getElementById('ap-guaranteed-total').textContent = 'A$ ' + guaranteedTotalAud.toLocaleString();
-        document.getElementById('ap-with-extra-total').textContent = 'A$ ' + phase1TotalAud.toLocaleString();
-        document.getElementById('ap-extra-subtext').textContent = '含每週 +A$' + extraWeekly + ' 兼職補貼';
-
-        var estExtraHours = Math.round((extraWeekly / 28) * 10) / 10;
-        var totalWeeklyHours = Math.round((30 + estExtraHours) * 10) / 10;
-        var guardEl = document.getElementById('pl-burnout-guard');
-        if (guardEl) {
-          guardEl.className = totalWeeklyHours > 45 ? 'pt-1 text-[11px] font-bold text-rose-600' : (totalWeeklyHours > 40 ? 'pt-1 text-[11px] font-bold text-amber-700' : 'pt-1 text-[11px] font-semibold text-emerald-700');
-          guardEl.textContent = (totalWeeklyHours > 45 ? '🔴 體力警示：' : (totalWeeklyHours > 40 ? '🟡 體力評估：' : '🟢 體力評估：')) + 'Au Pair 30h ＋ 兼職約 ' + estExtraHours + 'h = ' + totalWeeklyHours + 'h/週';
-        }
-
-        var gapAfterPhase1 = Math.max(0, currentGapAud - phase1TotalAud);
-        var p2Box = document.getElementById('pl-phase2-status-box');
-        if (p2Box) {
-          if (gapAfterPhase1 === 0) {
-            p2Box.className = 'rounded-xl p-3 bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 font-semibold leading-relaxed';
-            p2Box.innerHTML = '🎉 <strong>3/9 離開寄宿家庭前已存滿 100% 目標！</strong>後續工作階段預估可再多存 <strong>A$ ' + phase2MinAud.toLocaleString() + ' ～ A$ ' + phase2MaxAud.toLocaleString() + '</strong> 作為歐洲旅費。';
-          } else if (phase2MinAud >= gapAfterPhase1) {
-            p2Box.className = 'rounded-xl p-3 bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 font-semibold leading-relaxed';
-            p2Box.innerHTML = '✅ <strong>極度穩健！</strong>就算後續工作遇到淡季只拿「保底最低時數」，仍可淨存 <strong>A$ ' + phase2MinAud.toLocaleString() + '</strong>，足以 100% 填平剩餘缺口（A$ ' + gapAfterPhase1.toLocaleString() + '）！';
-          } else if (phase2MaxAud >= gapAfterPhase1) {
-            p2Box.className = 'rounded-xl p-3 bg-amber-50 border border-amber-200 text-[11px] text-amber-900 font-semibold leading-relaxed';
-            p2Box.innerHTML = '⚖️ <strong>需維持中高工時：</strong>後續階段預估可存 <strong>A$ ' + phase2MinAud.toLocaleString() + ' ～ A$ ' + phase2MaxAud.toLocaleString() + '</strong>，需接近樂觀工時才能填滿剩餘缺口（A$ ' + gapAfterPhase1.toLocaleString() + '）。';
-          } else {
-            p2Box.className = 'rounded-xl p-3 bg-rose-50 border border-rose-200 text-[11px] text-rose-900 font-semibold leading-relaxed';
-            p2Box.innerHTML = '⚠️ <strong>預估仍有約 A$ ' + (gapAfterPhase1 - phase2MidAud).toLocaleString() + ' 缺口：</strong>建議調高左側 Au Pair 兼職補貼，或點擊「＋ 新增工作階段」延長工作週數。';
+        // 確保 7 天 key 都完整存在
+        for (var j = 0; j < 7; j++) {
+          var ds = addDaysStr(mondayStr, j);
+          if (!Array.isArray(data.weeks[mondayStr].shifts[ds])) {
+            data.weeks[mondayStr].shifts[ds] = [];
           }
         }
-
-        var phase1Twd = Math.round(phase1TotalAud * rate);
-        var phase2MidTwd = Math.round(phase2MidAud * rate);
-        var grandMidAud = currentAud + phase1TotalAud + phase2MidAud;
-        var grandMinAud = currentAud + phase1TotalAud + phase2MinAud;
-        var grandMidTwd = Math.round(currentNtd + phase1Twd + phase2MidTwd);
-        var finalPct = targetTwd > 0 ? Math.min(100, Math.round((grandMidTwd / targetTwd) * 100)) : 0;
-
-        document.getElementById('sum-current-twd').textContent = 'NT$ ' + Math.round(currentNtd).toLocaleString();
-        document.getElementById('sum-current-aud').textContent = '約 A$ ' + currentAud.toLocaleString();
-        document.getElementById('sum-ap-twd').textContent = '+ NT$ ' + phase1Twd.toLocaleString();
-        document.getElementById('sum-ap-aud').textContent = '+ A$ ' + phase1TotalAud.toLocaleString() + '（零房租期）';
-        document.getElementById('sum-post-twd').textContent = '+ NT$ ' + phase2MidTwd.toLocaleString();
-        document.getElementById('sum-post-range-aud').textContent = '保守 A$' + phase2MinAud.toLocaleString() + ' ～ 樂觀 A$' + phase2MaxAud.toLocaleString();
-        document.getElementById('sum-grand-twd').textContent = 'NT$ ' + grandMidTwd.toLocaleString();
-        document.getElementById('sum-grand-aud').textContent = '約 A$ ' + grandMidAud.toLocaleString() + '（保底 A$' + grandMinAud.toLocaleString() + '）';
-        document.getElementById('sum-final-badge').textContent = '預估達標率 ' + finalPct + '%';
-        document.getElementById('sum-progress-text').textContent = finalPct + '% / 目標 NT$ ' + Math.round(targetTwd).toLocaleString();
-        document.getElementById('sum-progress-bar').style.width = finalPct + '%';
-      };
-
-      function bootPlanner() {
-        var planner = document.getElementById('content-planner');
-        if (!planner) return;
-        if (!document.getElementById('aupair-master-wrapper')) {
-          planner.innerHTML = HTML_UI;
-          window.renderSubsequentStagesList();
-        }
-        window.recalcAuPairPlanUI();
+        return data.weeks[mondayStr];
       }
 
-      bootPlanner();
-      setInterval(bootPlanner, 600);
+      // 計算單一班次工時（支援跨午夜班表，例如 17:00 - 00:30 = 7.5h）
+      function calcShiftNetHours(startStr, endStr, breakMins) {
+        if (!startStr || !endStr) return 0;
+        var sp = startStr.split(':').map(Number);
+        var ep = endStr.split(':').map(Number);
+        var sMin = (sp[0] || 0) * 60 + (sp[1] || 0);
+        var eMin = (ep[0] || 0) * 60 + (ep[1] || 0);
+        if (eMin <= sMin) eMin += 24 * 60; // 跨午夜處理
+        var netMins = Math.max(0, (eMin - sMin) - (parseInt(breakMins, 10) || 0));
+        return Math.round((netMins / 60) * 100) / 100;
+      }
+
+      // 取得某日費率倍率與標籤（國定假日 > 週日 > 週六 > 平日）
+      function getDayRateInfo(dateStr, isManualPH, cfg) {
+        var dt = parseDateLocal(dateStr);
+        var dow = dt.getDay();
+        var autoPhName = QLD_PUBLIC_HOLIDAYS[dateStr] || '';
+        var isPH = isManualPH !== undefined ? Boolean(isManualPH) : Boolean(autoPhName);
+
+        if (isPH) {
+          return {
+            mult: parseFloat(cfg.phMult) || 2.25,
+            rate: (parseFloat(cfg.baseRate) || 24.95) * (parseFloat(cfg.phMult) || 2.25),
+            tag: '🎌 國定假日 ' + (autoPhName || 'Public Holiday'),
+            badgeClass: 'bg-rose-100 text-rose-800 border-rose-300',
+            isPH: true
+          };
+        }
+        if (dow === 0) {
+          return {
+            mult: parseFloat(cfg.sunMult) || 1.50,
+            rate: (parseFloat(cfg.baseRate) || 24.95) * (parseFloat(cfg.sunMult) || 1.50),
+            tag: '☀️ 週日 1.5x',
+            badgeClass: 'bg-amber-100 text-amber-900 border-amber-300',
+            isPH: false
+          };
+        }
+        if (dow === 6) {
+          return {
+            mult: parseFloat(cfg.satMult) || 1.25,
+            rate: (parseFloat(cfg.baseRate) || 24.95) * (parseFloat(cfg.satMult) || 1.25),
+            tag: '🌤️ 週六 1.25x',
+            badgeClass: 'bg-sky-100 text-sky-900 border-sky-300',
+            isPH: false
+          };
+        }
+        return {
+          mult: 1.0,
+          rate: parseFloat(cfg.baseRate) || 24.95,
+          tag: '平日 1.0x',
+          badgeClass: 'bg-stone-100 text-stone-600 border-stone-200',
+          isPH: false
+        };
+      }
+
+      // 計算整週總工時、稅前、稅後、Super 提撥與離澳退稅預估
+      function calculateWeekTotals(mondayStr) {
+        var data = ensureShiftState();
+        var cfg = data.config;
+        var wk = getOrCreateWeekRecord(mondayStr);
+        var totalHours = 0;
+        var grossPay = 0;
+        var breakdown = { weekdayHrs: 0, satHrs: 0, sunHrs: 0, phHrs: 0 };
+
+        for (var i = 0; i < 7; i++) {
+          var dStr = addDaysStr(mondayStr, i);
+          var dayShifts = wk.shifts[dStr] || [];
+          var dow = parseDateLocal(dStr).getDay();
+
+          dayShifts.forEach(function(sh) {
+            var hrs = calcShiftNetHours(sh.start, sh.end, sh.breakMins);
+            var rInfo = getDayRateInfo(dStr, sh.isPH, cfg);
+            totalHours += hrs;
+            grossPay += hrs * rInfo.rate;
+            if (rInfo.isPH) breakdown.phHrs += hrs;
+            else if (dow === 0) breakdown.sunHrs += hrs;
+            else if (dow === 6) breakdown.satHrs += hrs;
+            else breakdown.weekdayHrs += hrs;
+          });
+        }
+
+        totalHours = Math.round(totalHours * 100) / 100;
+        grossPay = Math.round(grossPay * 100) / 100;
+        var taxAmount = Math.round(grossPay * ((parseFloat(cfg.taxRate) || 15) / 100) * 100) / 100;
+        var netPay = Math.round((grossPay - taxAmount) * 100) / 100;
+        var superTotal = Math.round(grossPay * ((parseFloat(cfg.superRate) || 12) / 100) * 100) / 100;
+        var superRefundEst = Math.round(superTotal * 0.35 * 100) / 100; // 離澳 DASP 扣除 65% 稅後實得 35%
+
+        return {
+          totalHours: totalHours,
+          grossPay: grossPay,
+          taxAmount: taxAmount,
+          netPay: netPay,
+          superTotal: superTotal,
+          superRefundEst: superRefundEst,
+          breakdown: breakdown
+        };
+      }
+
+      // 掃描所有「已過週日結束日（例如 1/3 結束，今天已 1/4）但尚未按確認」的逾期週次
+      function findOverdueUnconfirmedWeeks() {
+        var data = ensureShiftState();
+        var todayStr = getBrisTodayStr();
+        var overdueList = [];
+
+        Object.keys(data.weeks).forEach(function(monStr) {
+          var wk = data.weeks[monStr];
+          var sunStr = addDaysStr(monStr, 6); // 該週最後一天（週日，如 2027-01-03）
+          if (!wk.confirmed && todayStr > sunStr) {
+            var totals = calculateWeekTotals(monStr);
+            // 只要該週有排班（工時 > 0）或屬於近期週次就跳警示
+            if (totals.totalHours > 0) {
+              overdueList.push({
+                mondayStr: monStr,
+                sundayStr: sunStr,
+                totalHours: totals.totalHours,
+                netPay: totals.netPay
+              });
+            }
+          }
+        });
+        overdueList.sort(function(a, b) { return a.mondayStr.localeCompare(b.mondayStr); });
+        return overdueList;
+      }
+
+      // 全域頂部逾期確認警示橫幅（任何分頁都能看到，確保 4 Jan 準時跳通知）
+      function renderGlobalOverdueShiftAlert() {
+        var overdue = findOverdueUnconfirmedWeeks();
+        var existingBanner = document.getElementById('global-overdue-shift-alert');
+
+        if (overdue.length === 0) {
+          if (existingBanner) existingBanner.remove();
+          return;
+        }
+
+        var mainEl = document.querySelector('main');
+        if (!mainEl) return;
+        if (!existingBanner) {
+          existingBanner = document.createElement('div');
+          existingBanner.id = 'global-overdue-shift-alert';
+          mainEl.insertAdjacentElement('afterbegin', existingBanner);
+        }
+
+        existingBanner.className = 'mb-4 bg-gradient-to-r from-rose-700 via-rose-600 to-amber-700 text-white rounded-2xl p-4 shadow-lg border border-rose-300/40 space-y-2';
+        existingBanner.innerHTML =
+          '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '<div class="flex items-center gap-2">' +
+              '<span class="text-xl animate-bounce">🚨</span>' +
+              '<div>' +
+                '<h4 class="text-xs sm:text-sm font-extrabold">餐廳排班時數逾期未確認提醒！</h4>' +
+                '<p class="text-[11px] text-rose-100">週期結束隔日偵測到以下週次尚未確認實際工時與入帳：</p>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="space-y-1.5 text-xs">' +
+            overdue.map(function(item) {
+              return '<div class="flex flex-wrap items-center justify-between gap-2 bg-black/25 px-3 py-2 rounded-xl border border-white/15">' +
+                '<span>📅 週期 <strong>' + item.mondayStr.slice(5) + ' ～ ' + item.sundayStr.slice(5) + '</strong>（已於 ' + item.sundayStr + ' 結束）｜排班 <strong>' + item.totalHours + 'h</strong>（預估稅後 A$' + item.netPay.toFixed(2) + '）</span>' +
+                '<button type="button" onclick="jumpToShiftWeekAndConfirm(\'' + item.mondayStr + '\')" class="px-3 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-stone-950 font-extrabold text-[11px] cursor-pointer !min-h-0">立即核對並入帳 ➔</button>' +
+              '</div>';
+            }).join('') +
+          '</div>';
+      }
+
+      window.jumpToShiftWeekAndConfirm = function(mondayStr) {
+        selectedWeekMondayStr = mondayStr;
+        if (typeof switchTab === 'function') switchTab('planner');
+        renderShiftPlannerUI();
+      };
+
+      // --- 排班操作 API ---
+      window.changeShiftWeek = function(offsetWeeks) {
+        var todayMon = getMondayOfDateStr(getBrisTodayStr());
+        if (offsetWeeks === 0 || !selectedWeekMondayStr) {
+          selectedWeekMondayStr = todayMon;
+        } else {
+          selectedWeekMondayStr = addDaysStr(selectedWeekMondayStr, offsetWeeks * 7);
+        }
+        renderShiftPlannerUI();
+      };
+
+      window.updateShiftConfigField = function(field, val) {
+        var data = ensureShiftState();
+        if (field === 'deductUnpaidBreak') {
+          data.config.deductUnpaidBreak = Boolean(val);
+        } else {
+          data.config[field] = parseFloat(val) || 0;
+        }
+        if (typeof saveState === 'function') saveState();
+        renderShiftPlannerUI();
+      };
+
+      window.addShiftForDate = function(dateStr, presetStart, presetEnd) {
+        var data = ensureShiftState();
+        var monStr = getMondayOfDateStr(dateStr);
+        var wk = getOrCreateWeekRecord(monStr);
+        if (wk.confirmed) {
+          if (!confirm('此週已確認入帳，確定要解鎖並修改排班嗎？（修改後可重新同步更新財務紀錄）')) return;
+          wk.confirmed = false;
+        }
+
+        var sTime = presetStart || '17:00';
+        var eTime = presetEnd || '22:00';
+        var rawHrs = calcShiftNetHours(sTime, eTime, 0);
+        var autoBreak = (data.config.deductUnpaidBreak && rawHrs >= 5) ? 30 : 0;
+
+        wk.shifts[dateStr].push({
+          id: 'sh_' + Date.now() + '_' + Math.floor(Math.random() * 100),
+          start: sTime,
+          end: eTime,
+          breakMins: autoBreak,
+          isPH: Boolean(QLD_PUBLIC_HOLIDAYS[dateStr]),
+          note: '餐廳班表'
+        });
+
+        if (typeof saveState === 'function') saveState();
+        renderShiftPlannerUI();
+      };
+
+      window.updateSingleShift = function(dateStr, shiftId, field, val) {
+        var data = ensureShiftState();
+        var monStr = getMondayOfDateStr(dateStr);
+        var wk = getOrCreateWeekRecord(monStr);
+        var sh = (wk.shifts[dateStr] || []).find(function(s) { return s.id === shiftId; });
+        if (!sh) return;
+
+        if (field === 'isPH') sh.isPH = Boolean(val);
+        else if (field === 'breakMins') sh.breakMins = parseInt(val, 10) || 0;
+        else sh[field] = val;
+
+        // 若修改起訖時間且開啟自動扣休息，智慧更新 breakMins
+        if ((field === 'start' || field === 'end') && data.config.deductUnpaidBreak) {
+          var rawHrs = calcShiftNetHours(sh.start, sh.end, 0);
+          sh.breakMins = rawHrs >= 5 ? 30 : 0;
+        }
+
+        if (typeof saveState === 'function') saveState();
+        renderShiftPlannerUI();
+      };
+
+      window.removeSingleShift = function(dateStr, shiftId) {
+        var monStr = getMondayOfDateStr(dateStr);
+        var wk = getOrCreateWeekRecord(monStr);
+        wk.shifts[dateStr] = (wk.shifts[dateStr] || []).filter(function(s) { return s.id !== shiftId; });
+        if (typeof saveState === 'function') saveState();
+        renderShiftPlannerUI();
+      };
+
+      window.copyPrevWeekShifts = function() {
+        if (!selectedWeekMondayStr) return;
+        var prevMon = addDaysStr(selectedWeekMondayStr, -7);
+        var prevWk = getOrCreateWeekRecord(prevMon);
+        var curWk = getOrCreateWeekRecord(selectedWeekMondayStr);
+        if (!confirm('確定要複製上週 (' + prevMon.slice(5) + ') 的班表到本週，再微調時間嗎？')) return;
+
+        for (var i = 0; i < 7; i++) {
+          var prevD = addDaysStr(prevMon, i);
+          var curD = addDaysStr(selectedWeekMondayStr, i);
+          curWk.shifts[curD] = (prevWk.shifts[prevD] || []).map(function(sh, idx) {
+            return {
+              id: 'sh_' + Date.now() + '_' + i + '_' + idx,
+              start: sh.start,
+              end: sh.end,
+              breakMins: sh.breakMins,
+              isPH: Boolean(QLD_PUBLIC_HOLIDAYS[curD]),
+              note: sh.note || '餐廳班表'
+            };
+          });
+        }
+        curWk.confirmed = false;
+        if (typeof saveState === 'function') saveState();
+        if (typeof showGlobalToast === 'function') showGlobalToast('📋 已複製上週班表，請依本週微調時間！');
+        renderShiftPlannerUI();
+      };
+
+      // --- 1. 手動確認當週時數 -> 自動併入「雙幣財務」收入 ---
+      window.confirmWeekAndMergeFinance = function(mondayStr) {
+        var wk = getOrCreateWeekRecord(mondayStr);
+        var totals = calculateWeekTotals(mondayStr);
+        var sunStr = addDaysStr(mondayStr, 6);
+
+        if (totals.totalHours <= 0) {
+          alert('本週尚未輸入任何排班時數，請先新增班次再按確認！');
+          return;
+        }
+
+        var useNet = confirm(
+          '✅ 確認週期 ' + mondayStr + ' ～ ' + sunStr + ' 實際工時：' + totals.totalHours + ' 小時\n\n' +
+          '• 稅前總薪資：A$ ' + totals.grossPay.toFixed(2) + '\n' +
+          '• 預扣稅 (15%)：- A$ ' + totals.taxAmount.toFixed(2) + '\n' +
+          '• 稅後實領入帳：A$ ' + totals.netPay.toFixed(2) + '\n' +
+          '• 雇主提撥 Super (12%)：A$ ' + totals.superTotal.toFixed(2) + '\n\n' +
+          '按【確定】將「稅後實領 A$ ' + totals.netPay.toFixed(2) + '」自動併入雙幣財務（後續若實際入帳金額有異，可隨時在雙幣財務點擊 ✏️ 修改）！'
+        );
+        if (!useNet) return;
+
+        if (typeof appState === 'object' && appState) {
+          if (!Array.isArray(appState.transactions)) appState.transactions = [];
+          var pCurr = appState.primaryCurrency || 'AUD';
+          var txId = wk.txId || ('tx_shift_' + mondayStr);
+          var noteText = '餐廳 Level 1 PT 週薪 (' + mondayStr.slice(5) + '~' + sunStr.slice(5) + '，共' + totals.totalHours + 'h，稅前$' + totals.grossPay.toFixed(0) + ')';
+
+          var existingIdx = appState.transactions.findIndex(function(t) { return t.id === txId; });
+          var txPayload = {
+            id: txId,
+            type: 'income',
+            currency: pCurr,
+            isCustomThird: false,
+            customRate: 1.0,
+            date: sunStr,
+            amount: totals.netPay,
+            category: '薪資收入',
+            note: noteText,
+            includeSuper: true
+          };
+
+          if (existingIdx !== -1) {
+            appState.transactions[existingIdx] = txPayload;
+          } else {
+            appState.transactions.unshift(txPayload);
+          }
+
+          wk.confirmed = true;
+          wk.confirmedAt = getBrisTodayStr();
+          wk.txId = txId;
+
+          if (typeof saveState === 'function') saveState();
+          if (typeof renderAll === 'function') renderAll();
+          if (typeof showGlobalToast === 'function') {
+            showGlobalToast('💰 已將本週薪資 A$ ' + totals.netPay.toFixed(2) + ' 併入雙幣財務！');
+          }
+        }
+        renderShiftPlannerUI();
+      };
+
+      // --- 2. 一鍵將當週 Shift 丟入「🍅 專注推進」雙軌週時間軸 ---
+      window.pushShiftsToFocusTimeline = function(mondayStr) {
+        var wk = getOrCreateWeekRecord(mondayStr);
+        if (typeof appState !== 'object' || !appState || !appState.weeklySchedule) {
+          alert('請先切換至「🍅 專注推進」分頁初始化時間軸後再試！');
+          return;
+        }
+
+        // 移除舊的「餐廳打工 (fc_dayjob)」自動同步方塊，保留其他手動/AI區塊
+        var kept = (appState.weeklySchedule.currentBlocks || []).filter(function(b) {
+          return !(b.catId === 'fc_dayjob' && b.source === 'shift_sync');
+        });
+
+        var addedCount = 0;
+        for (var i = 0; i < 7; i++) {
+          var dStr = addDaysStr(mondayStr, i);
+          var dow = parseDateLocal(dStr).getDay();
+          var dayShifts = wk.shifts[dStr] || [];
+          dayShifts.forEach(function(sh, idx) {
+            // 若跨午夜（如 17:00-00:30），時間軸顯示至 23:00
+            var endDisplay = sh.end <= sh.start ? '23:00' : sh.end;
+            kept.push({
+              id: 'blk_shift_' + dStr + '_' + idx,
+              day: dow,
+              start: sh.start,
+              end: endDisplay,
+              catId: 'fc_dayjob',
+              label: '打工',
+              locked: true,
+              source: 'shift_sync'
+            });
+            addedCount++;
+          });
+        }
+
+        appState.weeklySchedule.currentBlocks = kept;
+        appState.weeklySchedule.activeMode = 'current';
+        if (typeof saveState === 'function') saveState();
+        if (typeof window.renderFocusDashboard === 'function') window.renderFocusDashboard();
+        if (typeof showGlobalToast === 'function') {
+          showGlobalToast('🍅 已將 ' + addedCount + ' 個餐廳班次同步鎖定至「專注推進」時間表！');
+        }
+      };
+
+      // --- 3. 匯出當週全部 Shift 至 Google Calendar (.ics 批次匯入檔) ---
+      window.exportWeekShiftsToGoogleCalendarIcs = function(mondayStr) {
+        var wk = getOrCreateWeekRecord(mondayStr);
+        var data = ensureShiftState();
+        var eventsLines = [];
+        var count = 0;
+
+        for (var i = 0; i < 7; i++) {
+          var dStr = addDaysStr(mondayStr, i);
+          var dayShifts = wk.shifts[dStr] || [];
+          var rInfo = getDayRateInfo(dStr, undefined, data.config);
+
+          dayShifts.forEach(function(sh, idx) {
+            var cleanStartDate = dStr.replace(/-/g, '');
+            var sParts = sh.start.split(':').map(Number);
+            var eParts = sh.end.split(':').map(Number);
+            var isOvernight = (eParts[0] * 60 + eParts[1]) <= (sParts[0] * 60 + sParts[1]);
+            var endDateStr = isOvernight ? addDaysStr(dStr, 1).replace(/-/g, '') : cleanStartDate;
+
+            var dtStart = cleanStartDate + 'T' + sh.start.replace(':', '') + '00';
+            var dtEnd = endDateStr + 'T' + sh.end.replace(':', '') + '00';
+            var hrs = calcShiftNetHours(sh.start, sh.end, sh.breakMins);
+            var estGross = (hrs * rInfo.rate).toFixed(2);
+
+            eventsLines.push(
+              'BEGIN:VEVENT',
+              'UID:shift-' + dStr + '-' + idx + '-' + Date.now() + '@whv-tracker',
+              'DTSTAMP:' + cleanStartDate + 'T000000Z',
+              'DTSTART:' + dtStart,
+              'DTEND:' + dtEnd,
+              'SUMMARY:🍽️ 餐廳 Shift (' + hrs + 'h)',
+              'DESCRIPTION:Level 1 PT (' + rInfo.tag + ')\\n淨工時：' + hrs + ' 小時 (扣休息 ' + (sh.breakMins || 0) + ' 分)\\n預估稅前：A$' + estGross + '\\n備註：' + (sh.note || ''),
+              'END:VEVENT'
+            );
+            count++;
+          });
+        }
+
+        if (count === 0) {
+          alert('本週尚未輸入任何 Shift，無法匯出日曆檔！');
+          return;
+        }
+
+        var icsContent = [
+          'BEGIN:VCALENDAR',
+          'VERSION:2.0',
+          'PRODID:-//AU Restaurant Shift Planner//ZH',
+          'CALSCALE:GREGORIAN'
+        ].concat(eventsLines, ['END:VCALENDAR']).join('\r\n');
+
+        var blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+        var link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = 'Restaurant_Shifts_' + mondayStr + '.ics';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        if (typeof showGlobalToast === 'function') {
+          showGlobalToast('📅 已下載本週 ' + count + ' 筆班次日曆檔（打開檔案即可匯入 Google 日曆）！');
+        }
+      };
+
+      // --- 主畫面渲染 ---
+      window.renderShiftPlannerUI = function() {
+        renderGlobalOverdueShiftAlert();
+        var root = document.getElementById('content-planner');
+        if (!root) return;
+
+        var data = ensureShiftState();
+        var cfg = data.config;
+        var todayStr = getBrisTodayStr();
+        var todayMon = getMondayOfDateStr(todayStr);
+        if (!selectedWeekMondayStr) selectedWeekMondayStr = todayMon;
+
+        var wk = getOrCreateWeekRecord(selectedWeekMondayStr);
+        var sunStr = addDaysStr(selectedWeekMondayStr, 6);
+        var totals = calculateWeekTotals(selectedWeekMondayStr);
+        var isPastWeekUnconfirmed = (!wk.confirmed && todayStr > sunStr && totals.totalHours > 0);
+        var isCurrentWeek = (selectedWeekMondayStr === todayMon);
+
+        // 1. 頂部：當週薪資結算與 Super 儀表板
+        var headerBannerHtml =
+          '<div class="bg-gradient-to-r from-stone-900 via-stone-800 to-amber-950 text-white rounded-2xl p-5 shadow-md space-y-4">' +
+            '<div class="flex flex-wrap items-center justify-between gap-2">' +
+              '<div>' +
+                '<span class="text-[11px] font-bold uppercase tracking-wider text-amber-300">🍽️ 餐廳 Level 1 PT 每週動態排班與薪資結算</span>' +
+                '<div class="flex flex-wrap items-center gap-2 mt-1">' +
+                  '<button type="button" onclick="changeShiftWeek(-1)" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold cursor-pointer !min-h-0">◀ 上週</button>' +
+                  '<span class="font-mono text-sm sm:text-base font-extrabold text-white px-2">' + selectedWeekMondayStr + ' (一) ～ ' + sunStr + ' (日)</span>' +
+                  '<button type="button" onclick="changeShiftWeek(0)" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/40 text-xs font-bold cursor-pointer !min-h-0">回本週</button>' +
+                  '<button type="button" onclick="changeShiftWeek(1)" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold cursor-pointer !min-h-0">下週 ▶</button>' +
+                  (isCurrentWeek ? '<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 text-[10px] font-bold">目前週次</span>' : '') +
+                '</div>' +
+              '</div>' +
+
+              '<div class="flex flex-wrap items-center gap-1.5">' +
+                '<button type="button" onclick="pushShiftsToFocusTimeline(\'' + selectedWeekMondayStr + '\')" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold cursor-pointer !min-h-0 shadow-xs">🍅 同步至專注時間表</button>' +
+                '<button type="button" onclick="exportWeekShiftsToGoogleCalendarIcs(\'' + selectedWeekMondayStr + '\')" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 text-xs font-bold cursor-pointer !min-h-0">📅 匯出 Google 日曆 (.ics)</button>' +
+              '</div>' +
+            '</div>' +
+
+            '<!-- 薪資四格總覽 -->' +
+            '<div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2 border-t border-white/10 text-xs">' +
+              '<div class="bg-white/5 rounded-xl p-3">' +
+                '<span class="text-stone-400 block text-[11px]">當週總淨工時</span>' +
+                '<strong class="font-mono text-lg font-extrabold text-white mt-0.5 block">' + totals.totalHours + ' hrs</strong>' +
+                '<span class="text-[10px] text-stone-400">平' + totals.breakdown.weekdayHrs + 'h｜六' + totals.breakdown.satHrs + 'h｜日' + totals.breakdown.sunHrs + 'h｜假' + totals.breakdown.phHrs + 'h</span>' +
+              '</div>' +
+              '<div class="bg-white/5 rounded-xl p-3">' +
+                '<span class="text-stone-400 block text-[11px]">稅前總薪資 (Gross)</span>' +
+                '<strong class="font-mono text-lg font-extrabold text-amber-300 mt-0.5 block">A$ ' + totals.grossPay.toFixed(2) + '</strong>' +
+                '<span class="text-[10px] text-stone-400">Level 1 基準 $' + cfg.baseRate + '/hr</span>' +
+              '</div>' +
+              '<div class="bg-emerald-500/20 border border-emerald-400/40 rounded-xl p-3">' +
+                '<span class="text-emerald-200 block text-[11px] font-bold">預估稅後實領 (扣' + cfg.taxRate + '%稅)</span>' +
+                '<strong class="font-mono text-lg font-extrabold text-emerald-300 mt-0.5 block">A$ ' + totals.netPay.toFixed(2) + '</strong>' +
+                '<span class="text-[10px] text-emerald-200/80">預扣稅約 A$ ' + totals.taxAmount.toFixed(2) + '</span>' +
+              '</div>' +
+              '<div class="bg-purple-500/20 border border-purple-400/40 rounded-xl p-3">' +
+                '<span class="text-purple-200 block text-[11px] font-bold">Super 退休金 (' + cfg.superRate + '%)</span>' +
+                '<strong class="font-mono text-lg font-extrabold text-purple-200 mt-0.5 block">A$ ' + totals.superTotal.toFixed(2) + '</strong>' +
+                '<span class="text-[10px] text-purple-200/80">離澳 DASP 退稅實拿約 A$ ' + totals.superRefundEst.toFixed(2) + '</span>' +
+              '</div>' +
+            '</div>' +
+
+            '<!-- 確認入帳狀態列 -->' +
+            '<div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10 text-xs">' +
+              '<div class="flex items-center gap-2">' +
+                (wk.confirmed
+                  ? '<span class="px-2.5 py-1 rounded-lg bg-emerald-600/30 border border-emerald-400/50 text-emerald-200 font-bold">✅ 已於 ' + wk.confirmedAt + ' 確認併入雙幣財務（後續金額若有異可至雙幣財務微調）</span>'
+                  : (isPastWeekUnconfirmed
+                      ? '<span class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-extrabold animate-pulse">🚨 此週已於 ' + sunStr + ' 結束，尚未確認時數入帳！</span>'
+                      : '<span class="text-stone-300">💡 週日 (' + sunStr + ') 結束後點擊右側按鈕，即可將實領薪資併入雙幣財務</span>')) +
+              '</div>' +
+              '<button type="button" onclick="confirmWeekAndMergeFinance(\'' + selectedWeekMondayStr + '\')" class="px-4 py-2 rounded-xl font-extrabold text-xs cursor-pointer shadow-md ' +
+                (wk.confirmed ? 'bg-stone-700 hover:bg-stone-600 text-amber-300' : 'bg-emerald-500 hover:bg-emerald-400 text-stone-950') + '">' +
+                (wk.confirmed ? '🔄 重新同步更新雙幣財務' : '✅ 確認當週時數並併入收入') +
+              '</button>' +
+            '</div>' +
+          '</div>';
+
+        // 2. Level 1 PT 時薪與倍率微調參數列
+        var rateSettingsHtml =
+          '<div class="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm space-y-3 text-xs">' +
+            '<div class="flex flex-wrap items-center justify-between gap-2">' +
+              '<span class="font-extrabold text-stone-900">⚙️ Level 1 PT 費率與計算參數（隨時可依實際薪資單微調）</span>' +
+              '<div class="flex items-center gap-2">' +
+                '<label class="flex items-center gap-1.5 cursor-pointer font-semibold text-stone-700">' +
+                  '<input type="checkbox" onchange="updateShiftConfigField(\'deductUnpaidBreak\', this.checked)" ' + (cfg.deductUnpaidBreak ? 'checked' : '') + ' class="rounded text-amber-700">' +
+                  '<span>單班滿 5 小時自動扣 30 分鐘無薪休息</span>' +
+                '</label>' +
+                '<button type="button" onclick="copyPrevWeekShifts()" class="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-800 border border-stone-300 font-bold cursor-pointer !min-h-0">📋 複製上週班表</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="grid grid-cols-3 sm:grid-cols-6 gap-2">' +
+              '<div><label class="block text-[10px] font-bold text-stone-500 mb-0.5">平日基準時薪</label><input type="number" step="0.01" value="' + cfg.baseRate + '" onchange="updateShiftConfigField(\'baseRate\', this.value)" class="w-full px-2 py-1 bg-stone-50 border border-stone-300 rounded-lg font-mono font-bold"></div>' +
+              '<div><label class="block text-[10px] font-bold text-sky-800 mb-0.5">週六倍率</label><input type="number" step="0.05" value="' + cfg.satMult + '" onchange="updateShiftConfigField(\'satMult\', this.value)" class="w-full px-2 py-1 bg-stone-50 border border-stone-300 rounded-lg font-mono font-bold"></div>' +
+              '<div><label class="block text-[10px] font-bold text-amber-800 mb-0.5">週日倍率</label><input type="number" step="0.05" value="' + cfg.sunMult + '" onchange="updateShiftConfigField(\'sunMult\', this.value)" class="w-full px-2 py-1 bg-stone-50 border border-stone-300 rounded-lg font-mono font-bold"></div>' +
+              '<div><label class="block text-[10px] font-bold text-rose-700 mb-0.5">國定假日倍率</label><input type="number" step="0.05" value="' + cfg.phMult + '" onchange="updateShiftConfigField(\'phMult\', this.value)" class="w-full px-2 py-1 bg-stone-50 border border-stone-300 rounded-lg font-mono font-bold"></div>' +
+              '<div><label class="block text-[10px] font-bold text-purple-800 mb-0.5">Super (%)</label><input type="number" step="0.5" value="' + cfg.superRate + '" onchange="updateShiftConfigField(\'superRate\', this.value)" class="w-full px-2 py-1 bg-stone-50 border border-stone-300 rounded-lg font-mono font-bold"></div>' +
+              '<div><label class="block text-[10px] font-bold text-stone-600 mb-0.5">預扣稅率 (%)</label><input type="number" step="1" value="' + cfg.taxRate + '" onchange="updateShiftConfigField(\'taxRate\', this.value)" class="w-full px-2 py-1 bg-stone-50 border border-stone-300 rounded-lg font-mono font-bold"></div>' +
+            '</div>' +
+          '</div>';
+
+        // 3. 週一至週日每日排班輸入卡片（跟著真實日期跳動，自動辨識週六日與國定假日）
+        var daysCardsHtml = '<div class="space-y-2.5">';
+        for (var i = 0; i < 7; i++) {
+          var dStr = addDaysStr(selectedWeekMondayStr, i);
+          var dtObj = parseDateLocal(dStr);
+          var dow = dtObj.getDay();
+          var isToday = (dStr === todayStr);
+          var dayShifts = wk.shifts[dStr] || [];
+          var defaultRateInfo = getDayRateInfo(dStr, undefined, cfg);
+
+          var daySubtotalHrs = 0;
+          var daySubtotalGross = 0;
+          dayShifts.forEach(function(sh) {
+            var h = calcShiftNetHours(sh.start, sh.end, sh.breakMins);
+            var r = getDayRateInfo(dStr, sh.isPH, cfg);
+            daySubtotalHrs += h;
+            daySubtotalGross += h * r.rate;
+          });
+
+          var shiftsRowsHtml = dayShifts.length === 0
+            ? '<div class="text-[11px] text-stone-400 py-1.5 pl-1">本日無排班（Day Off）— 點右上角「＋ 加班次」快速排入</div>'
+            : dayShifts.map(function(sh) {
+                var hrs = calcShiftNetHours(sh.start, sh.end, sh.breakMins);
+                var rInfo = getDayRateInfo(dStr, sh.isPH, cfg);
+                var pay = Math.round(hrs * rInfo.rate * 100) / 100;
+
+                return '<div class="flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-stone-50 border border-stone-200/90 text-xs">' +
+                  '<div class="flex items-center gap-1.5">' +
+                    '<input type="time" value="' + sh.start + '" onchange="updateSingleShift(\'' + dStr + '\', \'' + sh.id + '\', \'start\', this.value)" class="px-2 py-1 bg-white border border-stone-300 rounded-lg font-mono font-bold text-stone-900 !min-h-0">' +
+                    '<span class="text-stone-400 font-bold">~</span>' +
+                    '<input type="time" value="' + sh.end + '" onchange="updateSingleShift(\'' + dStr + '\', \'' + sh.id + '\', \'end\', this.value)" class="px-2 py-1 bg-white border border-stone-300 rounded-lg font-mono font-bold text-stone-900 !min-h-0">' +
+                  '</div>' +
+                  '<div class="flex items-center gap-1 text-[11px]">' +
+                    '<span class="text-stone-500">扣休</span>' +
+                    '<input type="number" min="0" max="120" step="15" value="' + (sh.breakMins || 0) + '" onchange="updateSingleShift(\'' + dStr + '\', \'' + sh.id + '\', \'breakMins\', this.value)" class="w-12 px-1.5 py-1 bg-white border border-stone-300 rounded-lg font-mono text-center font-bold !min-h-0">' +
+                    '<span class="text-stone-500">分</span>' +
+                  '</div>' +
+                  '<label class="flex items-center gap-1 text-[11px] font-bold text-rose-700 cursor-pointer px-1.5 py-1 rounded bg-rose-50/70 border border-rose-200/70">' +
+                    '<input type="checkbox" onchange="updateSingleShift(\'' + dStr + '\', \'' + sh.id + '\', \'isPH\', this.checked)" ' + (rInfo.isPH ? 'checked' : '') + ' class="rounded text-rose-600">' +
+                    '<span>假日2.25x</span>' +
+                  '</label>' +
+                  '<input type="text" value="' + (sh.note || '').replace(/"/g, '&quot;') + '" onchange="updateSingleShift(\'' + dStr + '\', \'' + sh.id + '\', \'note\', this.value)" placeholder="備註 (如: 晚班/外場)" class="flex-1 min-w-[90px] px-2 py-1 bg-white border border-stone-300 rounded-lg text-stone-700 !min-h-0">' +
+                  '<div class="ml-auto flex items-center gap-2 font-mono">' +
+                    '<span class="text-stone-600 font-bold">' + hrs + 'h × $' + rInfo.rate.toFixed(2) + '</span>' +
+                    '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-extrabold">= A$ ' + pay.toFixed(2) + '</span>' +
+                    '<button type="button" onclick="removeSingleShift(\'' + dStr + '\', \'' + sh.id + '\')" class="text-stone-400 hover:text-rose-600 px-1.5 py-0.5 font-bold cursor-pointer !min-h-0" title="刪除此班次">✕</button>' +
+                  '</div>' +
+                '</div>';
+              }).join('');
+
+          daysCardsHtml +=
+            '<div class="bg-white rounded-2xl p-4 border ' + (isToday ? 'border-amber-500 ring-1 ring-amber-400 bg-amber-50/20' : 'border-stone-200') + ' shadow-xs space-y-2.5">' +
+              '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                '<div class="flex flex-wrap items-center gap-2">' +
+                  '<span class="font-mono font-extrabold text-sm text-stone-900">' + dStr + ' (' + DAY_NAMES[dow] + ')</span>' +
+                  (isToday ? '<span class="px-2 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-extrabold">TODAY</span>' : '') +
+                  '<span class="px-2 py-0.5 rounded-full border text-[11px] font-bold ' + defaultRateInfo.badgeClass + '">' + defaultRateInfo.tag + ' ($' + defaultRateInfo.rate.toFixed(2) + '/hr)</span>' +
+                '</div>' +
+                '<div class="flex flex-wrap items-center gap-1.5 text-xs">' +
+                  (daySubtotalHrs > 0 ? '<span class="font-mono font-extrabold text-emerald-800 mr-2">小計：' + Math.round(daySubtotalHrs * 100) / 100 + 'h ｜ A$ ' + daySubtotalGross.toFixed(2) + '</span>' : '') +
+                  '<button type="button" onclick="addShiftForDate(\'' + dStr + '\', \'11:00\', \'15:00\')" class="px-2 py-1 rounded-lg bg-stone-100 hover:bg-amber-100 text-stone-700 font-bold text-[11px] cursor-pointer !min-h-0">＋ 午班</button>' +
+                  '<button type="button" onclick="addShiftForDate(\'' + dStr + '\', \'17:00\', \'22:00\')" class="px-2 py-1 rounded-lg bg-stone-100 hover:bg-amber-100 text-stone-700 font-bold text-[11px] cursor-pointer !min-h-0">＋ 晚班</button>' +
+                  '<button type="button" onclick="addShiftForDate(\'' + dStr + '\', \'12:00\', \'21:00\')" class="px-2 py-1 rounded-lg bg-amber-800 hover:bg-amber-900 text-white font-bold text-[11px] cursor-pointer !min-h-0">＋ 自訂班次</button>' +
+                '</div>' +
+              '</div>' +
+              '<div class="space-y-1.5">' + shiftsRowsHtml + '</div>' +
+            '</div>';
+        }
+        daysCardsHtml += '</div>';
+
+        root.innerHTML = '<div class="space-y-4 mb-6">' + headerBannerHtml + rateSettingsHtml + daysCardsHtml + '</div>';
+      };
+
+      // 停用舊版靜態工時規劃器，由新版餐廳排班引擎接管
+      window.renderPlanner = window.renderShiftPlannerUI;
+      window.updatePlannerUI = window.renderShiftPlannerUI;
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function() {
+          renderGlobalOverdueShiftAlert();
+          window.renderShiftPlannerUI();
+        });
+      } else {
+        renderGlobalOverdueShiftAlert();
+        window.renderShiftPlannerUI();
+      }
+      setInterval(renderGlobalOverdueShiftAlert, 60000);
     })();
   </script>
-</body>
 </html>
